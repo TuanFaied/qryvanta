@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 78,
+        "length": 130,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 94,
+            "length": 12,
+            "line": 2,
+            "column": 17
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o.OrderDate = (SELECT MAX(o2.OrderDate) FROM dbo.Orders o2 WHERE o2.CustomerID = o.CustomerID)",
+          "span": {
+            "offset": 113,
+            "length": 94,
+            "line": 3,
+            "column": 7
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "subgraph",
+          "label": "Subquery",
+          "span": {
+            "offset": 128,
+            "length": 78,
+            "line": 3,
+            "column": 22
+          },
+          "subKind": "subquery",
+          "correlated": true
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "dbo.Orders AS o2",
+          "span": {
+            "offset": 158,
+            "length": 13,
+            "line": 3,
+            "column": 52
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n5",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o2.CustomerID = o.CustomerID",
+          "span": {
+            "offset": 178,
+            "length": 28,
+            "line": 3,
+            "column": 72
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n6",
+          "kind": "groupBy",
+          "label": "Aggregate (one group)",
+          "detail": "Aggregates without GROUP BY: the whole input is one group.",
+          "span": {
+            "offset": 135,
+            "length": 17,
+            "line": 3,
+            "column": 29
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n7",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "MAX(o2.OrderDate)",
+          "span": {
+            "offset": 135,
+            "length": 17,
+            "line": 3,
+            "column": 29
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n8",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "o.*",
+          "span": {
+            "offset": 85,
+            "length": 3,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n9",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 78,
+            "length": 130,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n2",
+          "kind": "subquery"
+        },
+        {
+          "from": "n2",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n9",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

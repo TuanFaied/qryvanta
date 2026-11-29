@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 189,
+        "length": 17,
+        "line": 8,
+        "column": 5
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "0 AS none",
+          "span": {
+            "offset": 196,
+            "length": 9,
+            "line": 8,
+            "column": 12
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 189,
+            "length": 17,
+            "line": 8,
+            "column": 5
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        }
+      ]
+    },
+    {
+      "batch": 0,
+      "kind": "delete",
+      "span": {
+        "offset": 233,
+        "length": 60,
+        "line": 11,
+        "column": 5
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Log",
+          "span": {
+            "offset": 255,
+            "length": 7,
+            "line": 11,
+            "column": 27
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "LoggedAt < '2025-01-01'",
+          "span": {
+            "offset": 269,
+            "length": 23,
+            "line": 11,
+            "column": 41
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "output",
+          "label": "DELETE dbo.Log",
+          "span": {
+            "offset": 255,
+            "length": 7,
+            "line": 11,
+            "column": 27
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        }
+      ]
+    },
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 309,
+        "length": 13,
+        "line": 14,
+        "column": 5
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "1 / 0",
+          "span": {
+            "offset": 316,
+            "length": 5,
+            "line": 14,
+            "column": 12
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 309,
+            "length": 13,
+            "line": 14,
+            "column": 5
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        }
+      ]
+    },
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 347,
+        "length": 29,
+        "line": 17,
+        "column": 5
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "ERROR_NUMBER() AS err",
+          "span": {
+            "offset": 354,
+            "length": 21,
+            "line": 17,
+            "column": 12
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 347,
+            "length": 29,
+            "line": 17,
+            "column": 5
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

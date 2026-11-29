@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 50,
+        "length": 200,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Products AS p",
+          "span": {
+            "offset": 69,
+            "length": 14,
+            "line": 3,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "p.ProductID IN (SELECT l.ProductID FROM dbo.OrderLines l WHERE l.OrderID IN (SELECT o.OrderID FROM dbo.Orders o WHERE o.Status = 'Open'))",
+          "span": {
+            "offset": 90,
+            "length": 159,
+            "line": 4,
+            "column": 7
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "subgraph",
+          "label": "IN subquery",
+          "span": {
+            "offset": 106,
+            "length": 142,
+            "line": 4,
+            "column": 23
+          },
+          "subKind": "subquery"
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "dbo.OrderLines AS l",
+          "span": {
+            "offset": 130,
+            "length": 16,
+            "line": 4,
+            "column": 47
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n5",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "l.OrderID IN (SELECT o.OrderID FROM dbo.Orders o WHERE o.Status = 'Open')",
+          "span": {
+            "offset": 175,
+            "length": 73,
+            "line": 5,
+            "column": 29
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n6",
+          "kind": "subgraph",
+          "label": "IN subquery",
+          "span": {
+            "offset": 189,
+            "length": 58,
+            "line": 5,
+            "column": 43
+          },
+          "parent": "n3",
+          "subKind": "subquery"
+        },
+        {
+          "id": "n7",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 211,
+            "length": 12,
+            "line": 5,
+            "column": 65
+          },
+          "parent": "n6"
+        },
+        {
+          "id": "n8",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o.Status = 'Open'",
+          "span": {
+            "offset": 230,
+            "length": 17,
+            "line": 5,
+            "column": 84
+          },
+          "parent": "n6"
+        },
+        {
+          "id": "n9",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "o.OrderID",
+          "span": {
+            "offset": 196,
+            "length": 9,
+            "line": 5,
+            "column": 50
+          },
+          "parent": "n6"
+        },
+        {
+          "id": "n10",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "l.ProductID",
+          "span": {
+            "offset": 113,
+            "length": 11,
+            "line": 4,
+            "column": 30
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n11",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "p.Name",
+          "span": {
+            "offset": 57,
+            "length": 6,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n12",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 50,
+            "length": 200,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n7",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n9",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n5",
+          "kind": "subquery"
+        },
+        {
+          "from": "n5",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n2",
+          "kind": "subquery"
+        },
+        {
+          "from": "n2",
+          "to": "n11",
+          "kind": "rows"
+        },
+        {
+          "from": "n11",
+          "to": "n12",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

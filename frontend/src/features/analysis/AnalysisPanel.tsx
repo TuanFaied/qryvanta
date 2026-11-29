@@ -6,6 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useAnalysisStore } from "@/stores/analysis-store";
 import { FindingsSection } from "./FindingsSection";
+import { StructureView } from "@/features/structure/StructureView";
 import { ProbesSection } from "./ProbesSection";
 
 const sections = [
@@ -59,6 +60,14 @@ export function AnalysisPanel({ activeTab, onAnalyze, onRevealRange }: AnalysisP
         current={!!target && activeTab?.id === target.tabId}
         onRun={(ids) => void runProbes(ids)}
         onCancel={cancelProbes}
+      />
+    ),
+    structure: (
+      <StructureView
+        target={target}
+        findings={!running && result?.available ? (result.findings ?? []) : []}
+        activeTab={activeTab}
+        onRevealRange={onRevealRange}
       />
     ),
   };

@@ -30,6 +30,9 @@ import * as parser$0 from "../parser/models.js";
 import * as plan$0 from "../plan/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as querygraph$0 from "../querygraph/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as schema$0 from "../schema/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -375,6 +378,23 @@ export interface ProbeRun {
     "results": instrumentation$0.Result[] | null;
     "findings": diagnostics$0.Finding[] | null;
     "dismissed": instrumentation$0.Dismissal[] | null;
+}
+
+/**
+ * QueryStructure is the logical structure of a script for the analysis panel's Structure view.
+ */
+export interface QueryStructure {
+    /**
+     * Available is false when the parser cannot run; Reason says why.
+     */
+    "available": boolean;
+    "reason": string;
+
+    /**
+     * SyntaxErrors is the number of syntax errors; the batches that have them have no graph.
+     */
+    "syntaxErrors": number;
+    "graph": querygraph$0.Graph;
 }
 
 /**

@@ -1,0 +1,351 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 82,
+        "length": 580,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "subgraph",
+          "label": "WITH paid",
+          "span": {
+            "offset": 87,
+            "length": 166,
+            "line": 2,
+            "column": 6
+          },
+          "subKind": "cte"
+        },
+        {
+          "id": "n2",
+          "kind": "subgraph",
+          "label": "WITH items",
+          "span": {
+            "offset": 255,
+            "length": 176,
+            "line": 7,
+            "column": 4
+          },
+          "subKind": "cte"
+        },
+        {
+          "id": "n3",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 158,
+            "length": 15,
+            "line": 4,
+            "column": 10
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "dbo.Payments AS p",
+          "span": {
+            "offset": 183,
+            "length": 17,
+            "line": 5,
+            "column": 10
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n5",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON p.OrderID = o.OrderID",
+          "span": {
+            "offset": 183,
+            "length": 42,
+            "line": 5,
+            "column": 10
+          },
+          "parent": "n1",
+          "joinType": "inner"
+        },
+        {
+          "id": "n6",
+          "kind": "groupBy",
+          "label": "GROUP BY",
+          "detail": "o.CustomerID",
+          "span": {
+            "offset": 239,
+            "length": 12,
+            "line": 6,
+            "column": 14
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n7",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "o.CustomerID, SUM(p.Amount) AS TotalPaid",
+          "span": {
+            "offset": 108,
+            "length": 40,
+            "line": 3,
+            "column": 12
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n8",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 332,
+            "length": 15,
+            "line": 9,
+            "column": 10
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n9",
+          "kind": "table",
+          "label": "dbo.OrderItems AS oi",
+          "span": {
+            "offset": 357,
+            "length": 20,
+            "line": 10,
+            "column": 10
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n10",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON oi.OrderID = o.OrderID",
+          "span": {
+            "offset": 357,
+            "length": 46,
+            "line": 10,
+            "column": 10
+          },
+          "parent": "n2",
+          "joinType": "inner"
+        },
+        {
+          "id": "n11",
+          "kind": "groupBy",
+          "label": "GROUP BY",
+          "detail": "o.CustomerID",
+          "span": {
+            "offset": 417,
+            "length": 12,
+            "line": 11,
+            "column": 14
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n12",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "o.CustomerID, SUM(oi.Quantity) AS ItemsBought",
+          "span": {
+            "offset": 277,
+            "length": 45,
+            "line": 8,
+            "column": 12
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n13",
+          "kind": "table",
+          "label": "dbo.Customers AS c",
+          "span": {
+            "offset": 526,
+            "length": 18,
+            "line": 14,
+            "column": 6
+          }
+        },
+        {
+          "id": "n14",
+          "kind": "cte",
+          "label": "items",
+          "span": {
+            "offset": 550,
+            "length": 5,
+            "line": 15,
+            "column": 6
+          }
+        },
+        {
+          "id": "n15",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON items.CustomerID = c.CustomerID",
+          "span": {
+            "offset": 550,
+            "length": 40,
+            "line": 15,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n16",
+          "kind": "cte",
+          "label": "paid",
+          "span": {
+            "offset": 601,
+            "length": 4,
+            "line": 16,
+            "column": 11
+          }
+        },
+        {
+          "id": "n17",
+          "kind": "join",
+          "label": "LEFT JOIN",
+          "detail": "ON paid.CustomerID = c.CustomerID",
+          "span": {
+            "offset": 601,
+            "length": 38,
+            "line": 16,
+            "column": 11
+          },
+          "joinType": "left"
+        },
+        {
+          "id": "n18",
+          "kind": "select",
+          "label": "SELECT 4 columns",
+          "detail": "c.CustomerID, c.Name, COALESCE(paid.TotalPaid, 0) AS TotalPaid, items.ItemsBought",
+          "span": {
+            "offset": 439,
+            "length": 81,
+            "line": 13,
+            "column": 8
+          }
+        },
+        {
+          "id": "n19",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "c.CustomerID",
+          "span": {
+            "offset": 649,
+            "length": 12,
+            "line": 17,
+            "column": 10
+          }
+        },
+        {
+          "id": "n20",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 82,
+            "length": 580,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n3",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n9",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n10",
+          "to": "n11",
+          "kind": "rows"
+        },
+        {
+          "from": "n11",
+          "to": "n12",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n14",
+          "kind": "rows"
+        },
+        {
+          "from": "n13",
+          "to": "n15",
+          "kind": "rows"
+        },
+        {
+          "from": "n14",
+          "to": "n15",
+          "kind": "rows"
+        },
+        {
+          "from": "n1",
+          "to": "n16",
+          "kind": "rows"
+        },
+        {
+          "from": "n15",
+          "to": "n17",
+          "kind": "rows"
+        },
+        {
+          "from": "n16",
+          "to": "n17",
+          "kind": "rows"
+        },
+        {
+          "from": "n17",
+          "to": "n18",
+          "kind": "rows"
+        },
+        {
+          "from": "n18",
+          "to": "n19",
+          "kind": "rows"
+        },
+        {
+          "from": "n19",
+          "to": "n20",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

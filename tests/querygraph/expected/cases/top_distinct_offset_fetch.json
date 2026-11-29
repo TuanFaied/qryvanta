@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 68,
+        "length": 82,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Orders",
+          "span": {
+            "offset": 123,
+            "length": 10,
+            "line": 2,
+            "column": 56
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "Status",
+          "span": {
+            "offset": 111,
+            "length": 6,
+            "line": 2,
+            "column": 44
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "distinct",
+          "label": "DISTINCT",
+          "span": {
+            "offset": 111,
+            "length": 6,
+            "line": 2,
+            "column": 44
+          }
+        },
+        {
+          "id": "n4",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "Status",
+          "span": {
+            "offset": 143,
+            "length": 6,
+            "line": 2,
+            "column": 76
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "top",
+          "label": "TOP (10) PERCENT WITH TIES",
+          "span": {
+            "offset": 89,
+            "length": 2,
+            "line": 2,
+            "column": 22
+          }
+        },
+        {
+          "id": "n6",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 68,
+            "length": 82,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        }
+      ]
+    },
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 151,
+        "length": 87,
+        "line": 3,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Orders",
+          "span": {
+            "offset": 171,
+            "length": 10,
+            "line": 3,
+            "column": 21
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "OrderID",
+          "span": {
+            "offset": 158,
+            "length": 7,
+            "line": 3,
+            "column": 8
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "OrderID",
+          "span": {
+            "offset": 191,
+            "length": 7,
+            "line": 3,
+            "column": 41
+          }
+        },
+        {
+          "id": "n4",
+          "kind": "top",
+          "label": "OFFSET 20 FETCH 10",
+          "span": {
+            "offset": 206,
+            "length": 21,
+            "line": 3,
+            "column": 56
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 151,
+            "length": 87,
+            "line": 3,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 81,
+        "length": 60,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 95,
+            "length": 12,
+            "line": 2,
+            "column": 15
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Customers AS c",
+          "span": {
+            "offset": 109,
+            "length": 15,
+            "line": 2,
+            "column": 29
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "Comma join",
+          "span": {
+            "offset": 109,
+            "length": 15,
+            "line": 2,
+            "column": 29
+          },
+          "joinType": "comma"
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "dbo.Products AS p",
+          "span": {
+            "offset": 126,
+            "length": 14,
+            "line": 2,
+            "column": 46
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "join",
+          "label": "Comma join",
+          "span": {
+            "offset": 126,
+            "length": 14,
+            "line": 2,
+            "column": 46
+          },
+          "joinType": "comma"
+        },
+        {
+          "id": "n6",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "*",
+          "span": {
+            "offset": 88,
+            "length": 1,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 81,
+            "length": 60,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

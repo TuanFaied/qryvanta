@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 235,
+        "length": 182,
+        "line": 4,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.OrderItems AS oi",
+          "span": {
+            "offset": 294,
+            "length": 20,
+            "line": 5,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Products AS p",
+          "span": {
+            "offset": 320,
+            "length": 17,
+            "line": 6,
+            "column": 6
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON p.ProductID = oi.OrderItemID",
+          "span": {
+            "offset": 320,
+            "length": 49,
+            "line": 6,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n4",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "oi.OrderID = 103",
+          "span": {
+            "offset": 376,
+            "length": 16,
+            "line": 7,
+            "column": 7
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "select",
+          "label": "SELECT 3 columns",
+          "detail": "oi.OrderItemID, p.Name AS Product, oi.Quantity",
+          "span": {
+            "offset": 242,
+            "length": 46,
+            "line": 4,
+            "column": 8
+          }
+        },
+        {
+          "id": "n6",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "oi.OrderItemID",
+          "span": {
+            "offset": 402,
+            "length": 14,
+            "line": 8,
+            "column": 10
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 235,
+            "length": 182,
+            "line": 4,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

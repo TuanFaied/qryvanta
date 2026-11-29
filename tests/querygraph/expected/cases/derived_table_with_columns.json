@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 60,
+        "length": 150,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "subgraph",
+          "label": "t (derived table)",
+          "span": {
+            "offset": 94,
+            "length": 95,
+            "line": 3,
+            "column": 6
+          },
+          "subKind": "derived"
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Payments",
+          "span": {
+            "offset": 131,
+            "length": 12,
+            "line": 3,
+            "column": 43
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n3",
+          "kind": "groupBy",
+          "label": "GROUP BY",
+          "detail": "CustomerID",
+          "span": {
+            "offset": 153,
+            "length": 10,
+            "line": 3,
+            "column": 65
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n4",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "CustomerID, SUM(Amount)",
+          "span": {
+            "offset": 102,
+            "length": 23,
+            "line": 3,
+            "column": 14
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n5",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "t.Total > 100",
+          "span": {
+            "offset": 196,
+            "length": 13,
+            "line": 4,
+            "column": 7
+          }
+        },
+        {
+          "id": "n6",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "t.CustomerID, t.Total",
+          "span": {
+            "offset": 67,
+            "length": 21,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 60,
+            "length": 150,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n1",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

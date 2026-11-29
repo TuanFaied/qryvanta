@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 40,
+        "length": 129,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Customers AS c",
+          "span": {
+            "offset": 153,
+            "length": 15,
+            "line": 4,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "c.CustomerID, (SELECT COUNT(*) FROM dbo.Orders o WHERE o.CustomerID = c.CustomerID) AS Orders",
+          "span": {
+            "offset": 47,
+            "length": 100,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "subgraph",
+          "label": "Subquery",
+          "span": {
+            "offset": 69,
+            "length": 67,
+            "line": 3,
+            "column": 9
+          },
+          "subKind": "subquery",
+          "correlated": true
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 90,
+            "length": 12,
+            "line": 3,
+            "column": 30
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n5",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o.CustomerID = c.CustomerID",
+          "span": {
+            "offset": 109,
+            "length": 27,
+            "line": 3,
+            "column": 49
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n6",
+          "kind": "groupBy",
+          "label": "Aggregate (one group)",
+          "detail": "Aggregates without GROUP BY: the whole input is one group.",
+          "span": {
+            "offset": 76,
+            "length": 8,
+            "line": 3,
+            "column": 16
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n7",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "COUNT(*)",
+          "span": {
+            "offset": 76,
+            "length": 8,
+            "line": 3,
+            "column": 16
+          },
+          "parent": "n3"
+        },
+        {
+          "id": "n8",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 40,
+            "length": 129,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n2",
+          "kind": "subquery"
+        },
+        {
+          "from": "n2",
+          "to": "n8",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

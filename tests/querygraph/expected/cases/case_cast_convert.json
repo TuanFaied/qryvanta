@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 82,
+        "length": 348,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Orders",
+          "span": {
+            "offset": 419,
+            "length": 10,
+            "line": 8,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 6 columns",
+          "detail": "CASE WHEN Amount > 100 THEN 'big' WHEN Amount > 10 THEN 'medium' ELSE 'small' END AS size, CASE Status WHEN 'S' THEN 'Shipped' END AS label, CAST(Amount AS decimal(12, 2)) AS amt, CONVERT(varchar(10), OrderDate, 120) AS day, TRY_CAST(Code AS int) AS code, TRY_CONVERT(date, RawDate) AS raw",
+          "span": {
+            "offset": 89,
+            "length": 324,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 82,
+            "length": 348,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

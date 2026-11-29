@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 246,
+        "length": 317,
+        "line": 4,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Customers AS c",
+          "span": {
+            "offset": 340,
+            "length": 18,
+            "line": 5,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 364,
+            "length": 15,
+            "line": 6,
+            "column": 6
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON o.CustomerID = c.CustomerID",
+          "span": {
+            "offset": 364,
+            "length": 46,
+            "line": 6,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "dbo.OrderItems AS oi",
+          "span": {
+            "offset": 416,
+            "length": 20,
+            "line": 7,
+            "column": 6
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON oi.OrderID = o.OrderID",
+          "span": {
+            "offset": 416,
+            "length": 46,
+            "line": 7,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n6",
+          "kind": "table",
+          "label": "dbo.Payments AS p",
+          "span": {
+            "offset": 468,
+            "length": 17,
+            "line": 8,
+            "column": 6
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON p.OrderID = o.OrderID",
+          "span": {
+            "offset": 468,
+            "length": 42,
+            "line": 8,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n8",
+          "kind": "groupBy",
+          "label": "GROUP BY",
+          "detail": "c.CustomerID, c.Name",
+          "span": {
+            "offset": 520,
+            "length": 20,
+            "line": 9,
+            "column": 10
+          }
+        },
+        {
+          "id": "n9",
+          "kind": "select",
+          "label": "SELECT 4 columns",
+          "detail": "c.CustomerID, c.Name, SUM(p.Amount) AS TotalPaid, SUM(oi.Quantity) AS ItemsBought",
+          "span": {
+            "offset": 253,
+            "length": 81,
+            "line": 4,
+            "column": 8
+          }
+        },
+        {
+          "id": "n10",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "c.CustomerID",
+          "span": {
+            "offset": 550,
+            "length": 12,
+            "line": 10,
+            "column": 10
+          }
+        },
+        {
+          "id": "n11",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 246,
+            "length": 317,
+            "line": 4,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n7",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n9",
+          "kind": "rows"
+        },
+        {
+          "from": "n9",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n10",
+          "to": "n11",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

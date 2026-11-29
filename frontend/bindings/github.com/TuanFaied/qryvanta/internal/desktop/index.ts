@@ -42,6 +42,7 @@ export type {
     PlanGraph,
     PlanInfo,
     ProbeRun,
+    QueryStructure,
     SaveConfigResult,
     SaveConnectionResult,
     SaveFileResult,

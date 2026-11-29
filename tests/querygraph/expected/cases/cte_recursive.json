@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 78,
+        "length": 302,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "subgraph",
+          "label": "WITH tree (EmployeeID, ManagerID, Depth)",
+          "span": {
+            "offset": 83,
+            "length": 252,
+            "line": 2,
+            "column": 6
+          },
+          "subKind": "cte",
+          "recursive": true
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Employees",
+          "span": {
+            "offset": 165,
+            "length": 13,
+            "line": 3,
+            "column": 42
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n3",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "ManagerID IS NULL",
+          "span": {
+            "offset": 185,
+            "length": 17,
+            "line": 3,
+            "column": 62
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n4",
+          "kind": "select",
+          "label": "SELECT 3 columns",
+          "detail": "EmployeeID, ManagerID, 0",
+          "span": {
+            "offset": 135,
+            "length": 24,
+            "line": 3,
+            "column": 12
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n5",
+          "kind": "table",
+          "label": "dbo.Employees AS e",
+          "span": {
+            "offset": 276,
+            "length": 15,
+            "line": 6,
+            "column": 10
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n6",
+          "kind": "cte",
+          "label": "tree AS t",
+          "span": {
+            "offset": 297,
+            "length": 6,
+            "line": 6,
+            "column": 31
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n7",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON t.EmployeeID = e.ManagerID",
+          "span": {
+            "offset": 297,
+            "length": 36,
+            "line": 6,
+            "column": 31
+          },
+          "parent": "n1",
+          "joinType": "inner"
+        },
+        {
+          "id": "n8",
+          "kind": "select",
+          "label": "SELECT 3 columns",
+          "detail": "e.EmployeeID, e.ManagerID, t.Depth + 1",
+          "span": {
+            "offset": 228,
+            "length": 38,
+            "line": 5,
+            "column": 12
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n9",
+          "kind": "setOp",
+          "label": "UNION ALL",
+          "span": {
+            "offset": 128,
+            "length": 205,
+            "line": 3,
+            "column": 5
+          },
+          "parent": "n1"
+        },
+        {
+          "id": "n10",
+          "kind": "cte",
+          "label": "tree",
+          "span": {
+            "offset": 350,
+            "length": 4,
+            "line": 8,
+            "column": 15
+          }
+        },
+        {
+          "id": "n11",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "*",
+          "span": {
+            "offset": 343,
+            "length": 1,
+            "line": 8,
+            "column": 8
+          }
+        },
+        {
+          "id": "n12",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 78,
+            "length": 302,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n1",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n7",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n9",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n9",
+          "kind": "rows"
+        },
+        {
+          "from": "n1",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n10",
+          "to": "n11",
+          "kind": "rows"
+        },
+        {
+          "from": "n11",
+          "to": "n12",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

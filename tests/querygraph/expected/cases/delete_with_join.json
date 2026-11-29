@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "delete",
+      "span": {
+        "offset": 60,
+        "length": 103,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.OrderLines AS l",
+          "span": {
+            "offset": 74,
+            "length": 16,
+            "line": 2,
+            "column": 15
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 96,
+            "length": 12,
+            "line": 2,
+            "column": 37
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON o.OrderID = l.OrderID",
+          "span": {
+            "offset": 96,
+            "length": 37,
+            "line": 2,
+            "column": 37
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n4",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o.Status = 'Cancelled'",
+          "span": {
+            "offset": 140,
+            "length": 22,
+            "line": 2,
+            "column": 81
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "output",
+          "label": "DELETE l",
+          "span": {
+            "offset": 67,
+            "length": 1,
+            "line": 2,
+            "column": 8
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        }
+      ]
+    },
+    {
+      "batch": 0,
+      "kind": "delete",
+      "span": {
+        "offset": 164,
+        "length": 50,
+        "line": 3,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Log",
+          "span": {
+            "offset": 176,
+            "length": 7,
+            "line": 3,
+            "column": 13
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "LoggedAt < '2025-01-01'",
+          "span": {
+            "offset": 190,
+            "length": 23,
+            "line": 3,
+            "column": 27
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "output",
+          "label": "DELETE dbo.Log",
+          "span": {
+            "offset": 176,
+            "length": 7,
+            "line": 3,
+            "column": 13
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

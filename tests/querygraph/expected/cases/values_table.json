@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 62,
+        "length": 79,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "values",
+          "label": "VALUES AS v",
+          "detail": "(VALUES (1, 'one'), (2, 'two')) AS v (code, label)",
+          "span": {
+            "offset": 90,
+            "length": 50,
+            "line": 2,
+            "column": 29
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "v.code, v.label",
+          "span": {
+            "offset": 69,
+            "length": 15,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 62,
+            "length": 79,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

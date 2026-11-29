@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 72,
+        "length": 109,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.OrderLines AS l",
+          "span": {
+            "offset": 86,
+            "length": 16,
+            "line": 3,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Prices AS p",
+          "span": {
+            "offset": 108,
+            "length": 12,
+            "line": 4,
+            "column": 6
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON p.ProductID = l.ProductID AND p.ValidFrom <= l.OrderDate",
+          "span": {
+            "offset": 108,
+            "length": 72,
+            "line": 4,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n4",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "*",
+          "span": {
+            "offset": 79,
+            "length": 1,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 72,
+            "length": 109,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}
