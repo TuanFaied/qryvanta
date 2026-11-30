@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Classification, EvidenceKind, Severity, type Analysis, type Finding } from "@/services/backend";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { backend, Classification, EvidenceKind, Severity, type Analysis, type Finding, type QueryStructure } from "@/services/backend";
 import { useAnalysisStore, type AnalysisTarget } from "@/stores/analysis-store";
 import { AnalysisPanel } from "./AnalysisPanel";
 
@@ -60,7 +60,18 @@ function setup(state: Partial<ReturnType<typeof useAnalysisStore.getState>>, act
   return { onAnalyze, onRevealRange };
 }
 
-beforeEach(() => useAnalysisStore.setState({ target: null, running: false, result: null, error: null, steps: null }));
+beforeEach(() => {
+  useAnalysisStore.setState({ target: null, running: false, result: null, error: null, steps: null });
+  // The Structure section asks the backend for the analyzed SQL's graph; there is none in tests.
+  vi.spyOn(backend, "queryStructure").mockResolvedValue({
+    available: true,
+    reason: "",
+    syntaxErrors: 0,
+    graph: { version: 1, order: "logical", statements: [] },
+  } as QueryStructure);
+});
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("AnalysisPanel", () => {
   it("starts empty and analyzes on request", async () => {
