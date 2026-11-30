@@ -62,6 +62,20 @@ Commands:
                  them (the default otherwise). Exit codes: 0 no findings at or above
                  --fail-on (default high), 1 such findings, 2 usage error, 3 timed
                  out or cancelled, 4 the diagnosis could not run.
+  compare --conn NAME|ID --left a.sql --right b.sql [--database DB]
+          [--key COL,...] [--columns COL,...] [--map LEFT=RIGHT,...]
+          [--case-insensitive] [--format text|json] [--timeout SECONDS]
+                 Run two queries (read-only mode and the limits apply) and compare
+                 their first result sets exactly. --key matches rows by key and
+                 reports added, removed and changed rows (duplicate keys are
+                 reported, never resolved); --columns compares only those columns;
+                 with neither, whole rows are compared as multisets (duplicates
+                 count). Columns match by name, ignoring case; --map pairs columns
+                 whose names differ. Numbers compare as numbers (1.0 = 1.00), dates
+                 as instants, strings exactly unless --case-insensitive, and NULL
+                 equals NULL. A truncated result makes the comparison incomplete.
+                 Exit codes: 0 equal, 1 different or incomplete, 2 usage error,
+                 4 a query failed or the columns cannot be compared.
   plan --estimated|--actual [--conn NAME|ID] [--database DB]
        [--file query.sql | --query SQL] [--format xml|json] [--out DIR] [--timeout SECONDS]
                  Capture execution plans. --estimated compiles the query without
@@ -146,6 +160,8 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return cmdRun(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "diagnose":
 		return cmdDiagnose(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+	case "compare":
+		return cmdCompare(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "plan":
 		return cmdPlan(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "parse":

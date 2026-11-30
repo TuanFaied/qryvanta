@@ -267,3 +267,39 @@ func TestDiagnoseRowCountsAgainstFixtures(t *testing.T) {
 		t.Fatalf("the JSON should hold actual-plan counts and unavailable (null) ones:\n%s", out.String())
 	}
 }
+
+// TestCompareAgainstFixtures: scenario 01's buggy result against the corrected one differs by the
+// 3 employees without a department (exit 1); a query against itself is equal (exit 0).
+func TestCompareAgainstFixtures(t *testing.T) {
+	opts := fixtureOptions(t)
+	dir := filepath.Join("..", "..", "tests", "sample_queries")
+	buggy := filepath.Join(dir, "01_employees_without_department.buggy.sql")
+	correct := filepath.Join(dir, "01_employees_without_department.correct.sql")
+
+	var out, errOut bytes.Buffer
+	err := cmdCompare(context.Background(), []string{"--conn", "fixtures", "--left", buggy, "--right", correct, "--key", "EmployeeID",
+		"--format", "json"}, opts, &out, &errOut)
+	if code := report(err, &bytes.Buffer{}, &errOut); code != exitDifferent {
+		t.Fatalf("exit %d, want %d: %s", code, exitDifferent, errOut.String())
+	}
+	var res compareResult
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if s := res.Result.Summary; res.Result.Mode != "key" || s.Same != 9 || s.Added != 3 || res.Left.Rows != 9 || res.Right.Rows != 12 {
+		t.Fatalf("result = %+v", res)
+	}
+
+	out.Reset()
+	err = cmdCompare(context.Background(), []string{"--conn", "fixtures", "--left", correct, "--right", correct}, opts, &out, &errOut)
+	if code := report(err, &bytes.Buffer{}, &errOut); code != 0 || !strings.Contains(out.String(), "The results are equal.") {
+		t.Fatalf("exit %d:\n%s%s", code, out.String(), errOut.String())
+	}
+
+	// A key that is not in the results cannot be compared: exit 4, naming the column.
+	errOut.Reset()
+	err = cmdCompare(context.Background(), []string{"--conn", "fixtures", "--left", buggy, "--right", correct, "--key", "Nope"}, opts, &out, &errOut)
+	if code := report(err, &bytes.Buffer{}, &errOut); code != exitNotCompared || !strings.Contains(errOut.String(), `column "Nope" is not in the left result`) {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+}

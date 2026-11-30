@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Result comparison (architecture D6a):
+  - **`internal/compare`** compares two result sets exactly and deterministically, in O(rows)
+    memory.
+  - **Modes:**
+    - by key: added, removed and changed rows with the changed columns; duplicate keys are
+      reported, never resolved;
+    - selected columns;
+    - full-row multisets, where duplicates count.
+  - **Values compare by SQL type:** `1.0` = `1.00`, dates as instants, strings exactly or
+    case-insensitively by choice, binary by bytes, and NULL equal to NULL (said so).
+  - **Columns** match by name or by mapping. Incompatible types are an error naming the columns.
+  - **Truncated results** make the comparison incomplete, never equal.
+  - **`qryvanta-cli compare --conn X --left a.sql --right b.sql [--key ...] [--columns ...]`:**
+    exit 0 when equal, 1 when different.
+  - **Tests:** each sample scenario's buggy against corrected result gives its documented
+    difference.
+
 - Row counts on the query structure (architecture D9):
   - **What each step shows:** the rows it produced and where the count comes from. Sources, in
     order of trust:
