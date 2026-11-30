@@ -28,6 +28,15 @@ func NewCatalog() *Catalog { return &Catalog{tables: map[string]TableLookup{}} }
 // Set records the lookup of a name.
 func (c *Catalog) Set(name parser.ObjectName, l TableLookup) { c.tables[CatalogKey(name)] = l }
 
+// Lookup returns the lookup of a name as written, and whether it was resolved at all.
+func (c *Catalog) Lookup(name parser.ObjectName) (TableLookup, bool) {
+	if c == nil {
+		return TableLookup{}, false
+	}
+	l, ok := c.tables[CatalogKey(name)]
+	return l, ok
+}
+
 // CatalogKey identifies a name as written: server.database.schema.name, lower-case.
 func CatalogKey(n parser.ObjectName) string {
 	return strings.ToLower(n.Server + "." + n.Database + "." + n.Schema + "." + n.Name)

@@ -48,6 +48,7 @@ func run() error {
 			application.NewService(desktop.NewFileService(core)),
 			application.NewService(queries),
 			application.NewService(desktop.NewAnalysisService(core, queries)),
+			application.NewService(desktop.NewCompareService(core)),
 			application.NewService(windows),
 		},
 		Assets: application.AssetOptions{

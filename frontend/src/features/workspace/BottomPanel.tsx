@@ -4,10 +4,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessagesView } from "@/features/execution/MessagesView";
 import { PlansView } from "@/features/execution/PlansView";
 import { ResultsView } from "@/features/execution/ResultsView";
+import { ComparisonPanel } from "@/features/compare/ComparisonView";
 import { RunStatus } from "@/features/execution/RunStatus";
 import type { Run } from "@/stores/execution-store";
 
-export type OutputTab = "results" | "messages" | "diagnostics" | "plan" | "stats";
+export type OutputTab = "results" | "messages" | "diagnostics" | "plan" | "stats" | "compare";
 
 const placeholders = [
   {
@@ -39,6 +40,10 @@ interface BottomPanelProps {
   onRevealLine: (line: number) => void;
   onRevealRange?: (line: number, column: number, length: number) => void;
   onOpenSettings?: () => void;
+  /** Opens the comparison setup for the active tab's result. */
+  onCompare?: () => void;
+  /** A comparison is open: its tab is shown. */
+  hasComparison?: boolean;
 }
 
 export function BottomPanel({
@@ -50,6 +55,8 @@ export function BottomPanel({
   onRevealLine,
   onRevealRange,
   onOpenSettings,
+  onCompare,
+  hasComparison = false,
 }: BottomPanelProps) {
   const errors = run?.messages.filter((m) => m.kind === "error").length ?? 0;
   return (
@@ -86,11 +93,16 @@ export function BottomPanel({
                 {t.label}
               </TabsTrigger>
             ))}
+            {hasComparison && (
+              <TabsTrigger value="compare" className={triggerClass}>
+                Comparison
+              </TabsTrigger>
+            )}
           </TabsList>
           <div className="ml-auto flex min-w-0 pl-2">{run && <RunStatus run={run} />}</div>
         </div>
         <TabsContent value="results" className="min-h-0 flex-1">
-          <ResultsView run={run} maxRows={maxRows} />
+          <ResultsView run={run} maxRows={maxRows} onCompare={onCompare} />
         </TabsContent>
         <TabsContent value="messages" className="min-h-0 flex-1">
           <MessagesView
@@ -100,6 +112,9 @@ export function BottomPanel({
             onRevealRange={onRevealRange}
             onOpenSettings={onOpenSettings}
           />
+        </TabsContent>
+        <TabsContent value="compare" className="min-h-0 flex-1">
+          <ComparisonPanel />
         </TabsContent>
         <TabsContent value="plan" className="min-h-0 flex-1">
           <PlansView run={run} onRevealRange={onRevealRange} />

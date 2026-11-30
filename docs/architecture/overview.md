@@ -855,6 +855,37 @@ its probes and their results, including those of a probe run still in progress.
   statement with its count and source, and its changes. The text output lists the steps that
   have a count or a change.
 
+**The comparison viewer (#79).** Two results compared side by side in the desktop app.
+
+- **Starting a comparison:** a finished result has "Compare with…", which opens a setup dialog.
+  - **The other side:** another tab's latest result. The dialog can run that tab first, or run
+    both tabs and then compare ("Run both and compare"). It runs tabs only in read-only mode, so
+    a run never needs the write confirmation; otherwise it asks the user to run them.
+  - **Matching:** full rows (multiset), by key, or selected columns.
+  - **Key suggestion:** `CompareService.SuggestKeys` (`Core.SuggestKeys`) suggests a key of a
+    table both queries read, from the catalog, when every column of it is in both results. It is
+    pre-checked but compared only when the user clicks Compare.
+  - **Columns and strings:** columns whose names differ can be mapped. Strings compare exactly
+    unless the user asks for case-insensitive.
+- **The comparison:**
+  - It runs in Go (`CompareService.Compare`, `internal/compare`, D6a). The frontend sends both
+    in-memory result sets, and nothing is kept on the backend. Run rows stay in memory only, as
+    with normal runs (D9c).
+  - `compare.Options.Align` returns every row of both sides paired (`Result.Aligned`): same,
+    changed (with the changed columns), added, removed, and duplicate-key rows.
+  - Multiset groups pair their rows one to one, and the extra rows carry "3× left, 1× right".
+- **The viewer:** a Comparison output tab.
+  - **Summary:** the verdict ("equal", "differ", or "no difference found, but incomplete") and the
+    counts.
+  - **Warnings and notes:** a warning when a result was truncated by the row or size limit (the
+    comparison is then incomplete, never equal), columns found on one side only, and the
+    comparison notes (NULL handling, strings).
+  - **Grids:** two virtualized grids of the compared columns, row for row, with synchronized
+    vertical scrolling. Rows are coloured added, removed, changed or duplicate key, changed cells
+    are highlighted, and a row missing on one side reads "not on the left/right".
+  - **Filter and export:** "Only differences" hides the same rows, and "Copy differences" copies
+    them as TSV, a line per side of each difference.
+
 ### D9a. Webview hardening (Content-Security-Policy)
 
 The webview loads only Qryvanta's own bundled assets, and it talks to Go through same-origin

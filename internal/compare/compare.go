@@ -65,6 +65,8 @@ type Options struct {
 	Mapping map[string]string
 	// Strings is StringsExact (the default) or StringsCaseInsensitive.
 	Strings string
+	// Align asks for Result.Aligned: every row of both sides, paired for side-by-side display.
+	Align bool
 }
 
 // ColumnPair is one compared column.
@@ -138,6 +140,28 @@ type Result struct {
 	DuplicateKeys []DuplicateKey `json:"duplicateKeys"`
 	// Notes state comparison rules that apply to this result (NULL handling, strings).
 	Notes []string `json:"notes"`
+	// Aligned lists every row of both sides, paired, in the order of Rows (with Options.Align).
+	Aligned []AlignedRow `json:"aligned,omitempty"`
+}
+
+// Aligned row kinds: the RowDiff kinds, and these.
+const (
+	RowSame      = "same"      // equal on both sides
+	RowDuplicate = "duplicate" // key mode: a row of a duplicated key, not compared
+)
+
+// AlignedRow pairs a left row with a right row (indexes into the inputs' rows; -1 when the row
+// has no counterpart).
+type AlignedRow struct {
+	Kind  string `json:"kind"`
+	Left  int    `json:"left"`
+	Right int    `json:"right"`
+	// Changed are the indexes (into Result.Columns) of the changed columns, for RowChanged.
+	Changed []int `json:"changed,omitempty"`
+	// LeftCount and RightCount are how often the row's values appear on each side, when they
+	// differ (multiset modes): "3× left, 1× right".
+	LeftCount  int `json:"leftCount,omitempty"`
+	RightCount int `json:"rightCount,omitempty"`
 }
 
 // ColumnError is returned when columns cannot be compared: missing or incompatible.
@@ -206,6 +230,9 @@ func Compare(left, right Side, opts Options) (Result, error) {
 		c.byKey(lrows, rrows, &res)
 	} else {
 		c.multiset(lrows, rrows, &res)
+	}
+	if opts.Align {
+		res.Aligned = c.align(lrows, rrows, res.Mode == ModeKey)
 	}
 	res.Complete = len(res.Incomplete) == 0
 	res.Equal = res.Complete && len(res.Rows) == 0 && len(res.DuplicateKeys) == 0 && len(onlyLeft) == 0 && len(onlyRight) == 0
@@ -757,4 +784,98 @@ func (c *comparer) byKey(left, right [][]canon, res *Result) {
 		res.DuplicateKeys = append(res.DuplicateKeys, d.d)
 	}
 	res.Summary.DuplicateKeys = len(dups)
+}
+
+// align pairs every row of both sides, ordered by value (key mode: by key). Multiset groups pair
+// their rows one to one, and the rows one side has more of are added or removed. In key mode a
+// duplicated key's rows are listed unpaired.
+func (c *comparer) align(left, right [][]canon, keyMode bool) []AlignedRow {
+	var keyCols, valCols []int
+	for i, p := range c.pairs {
+		if keyMode && p.Key {
+			keyCols = append(keyCols, i)
+		} else {
+			valCols = append(valCols, i)
+		}
+	}
+	by := valCols
+	if keyMode {
+		by = keyCols
+	}
+	lg, lorder := groupBy(left, by)
+	rg, rorder := groupBy(right, by)
+	type entry struct {
+		canon []canon
+		l, r  *group
+	}
+	var entries []entry
+	for _, h := range lorder {
+		entries = append(entries, entry{lg[h].canon, lg[h], rg[h]})
+	}
+	for _, h := range rorder {
+		if _, ok := lg[h]; !ok {
+			entries = append(entries, entry{rg[h].canon, nil, rg[h]})
+		}
+	}
+	slices.SortStableFunc(entries, func(a, b entry) int { return cmpRows(a.canon, b.canon) })
+
+	out := make([]AlignedRow, 0, len(left)+len(right))
+	rowsOf := func(g *group) []int {
+		if g == nil {
+			return nil
+		}
+		return g.rows
+	}
+	for _, e := range entries {
+		lr, rr := rowsOf(e.l), rowsOf(e.r)
+		if keyMode {
+			switch {
+			case len(lr) > 1 || len(rr) > 1:
+				for _, i := range lr {
+					out = append(out, AlignedRow{Kind: RowDuplicate, Left: i, Right: -1})
+				}
+				for _, i := range rr {
+					out = append(out, AlignedRow{Kind: RowDuplicate, Left: -1, Right: i})
+				}
+			case len(rr) == 0:
+				out = append(out, AlignedRow{Kind: RowRemoved, Left: lr[0], Right: -1})
+			case len(lr) == 0:
+				out = append(out, AlignedRow{Kind: RowAdded, Left: -1, Right: rr[0]})
+			default:
+				var changed []int
+				for _, vc := range valCols {
+					if left[lr[0]][vc].hash != right[rr[0]][vc].hash {
+						changed = append(changed, vc)
+					}
+				}
+				kind := RowSame
+				if len(changed) > 0 {
+					kind = RowChanged
+				}
+				out = append(out, AlignedRow{Kind: kind, Left: lr[0], Right: rr[0], Changed: changed})
+			}
+			continue
+		}
+		lc, rc := 0, 0
+		if len(lr) != len(rr) {
+			lc, rc = len(lr), len(rr)
+		}
+		for i := range max(len(lr), len(rr)) {
+			a := AlignedRow{Kind: RowSame, Left: -1, Right: -1, LeftCount: lc, RightCount: rc}
+			if i < len(lr) {
+				a.Left = lr[i]
+			}
+			if i < len(rr) {
+				a.Right = rr[i]
+			}
+			switch {
+			case a.Left < 0:
+				a.Kind = RowAdded
+			case a.Right < 0:
+				a.Kind = RowRemoved
+			}
+			out = append(out, a)
+		}
+	}
+	return out
 }

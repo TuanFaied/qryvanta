@@ -1,12 +1,13 @@
-import { AlertTriangle, Table2 } from "lucide-react";
+import { AlertTriangle, GitCompareArrows, Table2 } from "lucide-react";
 import { EmptyState } from "@/components/shell/EmptyState";
+import { Button } from "@/components/ui/button";
 import { Outcome } from "@/services/backend";
 import type { Run } from "@/stores/execution-store";
 import { ResultGrid, ROW_HEIGHT } from "./ResultGrid";
 import { rowCount } from "./RunStatus";
 
 /** Grids of a run, one per result set. A single result set fills the panel. */
-export function ResultsView({ run, maxRows }: { run: Run | null; maxRows: number }) {
+export function ResultsView({ run, maxRows, onCompare }: { run: Run | null; maxRows: number; onCompare?: () => void }) {
   if (!run) {
     return (
       <EmptyState icon={Table2} title="No results">
@@ -21,6 +22,14 @@ export function ResultsView({ run, maxRows }: { run: Run | null; maxRows: number
 
   return (
     <div className="flex h-full flex-col">
+      {onCompare && run.status === "finished" && sets.length > 0 && (
+        <div className="flex shrink-0 items-center justify-end border-b px-2 py-0.5">
+          <Button size="sm" variant="ghost" className="h-6 gap-1 px-2 text-xs" onClick={onCompare}>
+            <GitCompareArrows className="size-3.5" />
+            Compare with…
+          </Button>
+        </div>
+      )}
       {truncated && (
         <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-warning/40 bg-warning/10 px-3 py-1.5 text-xs">
           <AlertTriangle className="size-3.5 shrink-0 text-warning" />

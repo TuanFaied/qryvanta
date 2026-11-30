@@ -3,6 +3,7 @@
 
 import * as AnalysisService from "./analysisservice.js";
 import * as AppService from "./appservice.js";
+import * as CompareService from "./compareservice.js";
 import * as ConnectionService from "./connectionservice.js";
 import * as FileService from "./fileservice.js";
 import * as QueryService from "./queryservice.js";
@@ -11,6 +12,7 @@ import * as WindowService from "./windowservice.js";
 export {
     AnalysisService,
     AppService,
+    CompareService,
     ConnectionService,
     FileService,
     QueryService,
@@ -27,6 +29,8 @@ export type {
     Analysis,
     AppInfo,
     ColumnsResult,
+    CompareOptions,
+    Comparison,
     ConnectResult,
     ConnectionDTO,
     ConnectionError,
@@ -44,6 +48,7 @@ export type {
     ProbeEvent,
     ProbeRun,
     QueryStructure,
+    ResultInput,
     RowCounts,
     SaveConfigResult,
     SaveConnectionResult,

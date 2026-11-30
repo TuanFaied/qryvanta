@@ -341,3 +341,76 @@ func TestPropertyRowOrderNeverMatters(t *testing.T) {
 		}
 	}
 }
+
+func alignedOf(res Result) []string {
+	var out []string
+	for _, a := range res.Aligned {
+		s := fmt.Sprintf("%s %d/%d", a.Kind, a.Left, a.Right)
+		if len(a.Changed) > 0 {
+			s += fmt.Sprintf(" %v", a.Changed)
+		}
+		if a.LeftCount+a.RightCount > 0 {
+			s += fmt.Sprintf(" %d×%d", a.LeftCount, a.RightCount)
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func TestAlignKeyMode(t *testing.T) {
+	left := Side{Columns: people, Rows: rows(r(int64(1), "Ann", "10.50"), r(int64(2), "Bob", "3"), r(int64(3), "Cy", nil), r(int64(5), "E", "1"), r(int64(5), "E2", "1"))}
+	right := Side{Columns: people, Rows: rows(r(int64(3), "Cy", nil), r(int64(2), "Bob", "4.00"), r(int64(4), "Dee", "1"), r(int64(5), "E", "1"))}
+	if res := mustCompare(t, left, right, Options{Keys: []string{"ID"}}); res.Aligned != nil {
+		t.Fatal("Aligned without Options.Align")
+	}
+	res := mustCompare(t, left, right, Options{Keys: []string{"ID"}, Align: true})
+	want := []string{"removed 0/-1", "changed 1/1 [2]", "same 2/0", "added -1/2", "duplicate 3/-1", "duplicate 4/-1", "duplicate -1/3"}
+	if got := alignedOf(res); !reflect.DeepEqual(got, want) {
+		t.Fatalf("aligned = %v\nwant      %v", got, want)
+	}
+}
+
+func TestAlignMultisetPairsDuplicates(t *testing.T) {
+	c := cols("Name:NVARCHAR")
+	left := Side{Columns: c, Rows: rows(r("b"), r("a"), r("a"), r("a"))}
+	right := Side{Columns: c, Rows: rows(r("c"), r("a"), r("b"))}
+	res := mustCompare(t, left, right, Options{Align: true})
+	want := []string{"same 1/1 3×1", "removed 2/-1 3×1", "removed 3/-1 3×1", "same 0/2", "added -1/0 0×1"}
+	if got := alignedOf(res); !reflect.DeepEqual(got, want) {
+		t.Fatalf("aligned = %v\nwant      %v", got, want)
+	}
+}
+
+func TestPropertyAlignmentCoversEveryRowOnce(t *testing.T) {
+	rng := rand.New(rand.NewPCG(7, 8))
+	for i := range 500 {
+		a, b, o := randomSide(rng), randomSide(rng), optionsFor(rng)
+		o.Align = true
+		res := mustCompare(t, a, b, o)
+		seenL, seenR := map[int]int{}, map[int]int{}
+		kinds := map[string]int{}
+		for _, x := range res.Aligned {
+			if x.Left >= 0 {
+				seenL[x.Left]++
+			}
+			if x.Right >= 0 {
+				seenR[x.Right]++
+			}
+			kinds[x.Kind]++
+		}
+		for j := range a.Rows {
+			if seenL[j] != 1 {
+				t.Fatalf("case %d: left row %d appears %d times", i, j, seenL[j])
+			}
+		}
+		for j := range b.Rows {
+			if seenR[j] != 1 {
+				t.Fatalf("case %d: right row %d appears %d times", i, j, seenR[j])
+			}
+		}
+		s := res.Summary
+		if kinds[RowSame] != s.Same || kinds[RowAdded] != s.Added || kinds[RowRemoved] != s.Removed || kinds[RowChanged] != s.Changed {
+			t.Fatalf("case %d: aligned kinds %v, summary %+v", i, kinds, s)
+		}
+	}
+}

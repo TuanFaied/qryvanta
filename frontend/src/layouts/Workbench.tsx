@@ -10,6 +10,7 @@ import { ConnectionSelector } from "@/features/connections/ConnectionSelector";
 import { DeleteConnectionDialog } from "@/features/connections/DeleteConnectionDialog";
 import { EditorArea } from "@/features/editor/EditorArea";
 import type { EditorCommand, SqlEditorHandle } from "@/features/editor/editor-types";
+import { CompareDialog } from "@/features/compare/CompareDialog";
 import { ConfirmSyntaxDialog } from "@/features/execution/ConfirmSyntaxDialog";
 import { ConfirmWritesDialog } from "@/features/execution/ConfirmWritesDialog";
 import { useExecution } from "@/features/execution/useExecution";
@@ -23,6 +24,7 @@ import { backend, type AppInfo, type Config, type ParserStatus, type SaveResult,
 import { useConnectionStore } from "@/stores/connection-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useAnalysisStore } from "@/stores/analysis-store";
+import { useComparisonStore } from "@/stores/comparison-store";
 import { useExecutionStore } from "@/stores/execution-store";
 import { currentDiagnostics, useSyntaxStore } from "@/stores/syntax-store";
 import { useSchemaStore } from "@/stores/schema-store";
@@ -183,6 +185,10 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
 
   // Syntax errors of the active tab, for the status bar (only when current for its text).
   const activeTab = useEditorStore((s) => s.tabs.find((t) => t.id === s.activeId) ?? null);
+  const allTabs = useEditorStore((s) => s.tabs);
+  // "Compare with…" on the active tab's result, and the comparison it opens.
+  const [comparing, setComparing] = useState(false);
+  const hasComparison = useComparisonStore((s) => s.left !== null || s.running || s.error !== null);
   const syntaxState = useSyntaxStore((s) => (activeTab ? s.byTab[activeTab.id] : undefined));
   const problems = activeTab ? currentDiagnostics(syntaxState, activeTab.content) : [];
 
@@ -361,6 +367,8 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
                 onRevealLine={(line) => editorRef.current?.revealLine(line)}
                 onRevealRange={(line, column, length) => editorRef.current?.selectRange(line, column, length)}
                 onOpenSettings={openSettings}
+                onCompare={() => setComparing(true)}
+                hasComparison={hasComparison}
               />
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -416,6 +424,21 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
       />
 
       <ConfirmSyntaxDialog pending={exec.pendingSyntax} onRunAnyway={exec.confirmSyntax} onCancel={exec.cancelSyntax} />
+
+      {comparing && activeTab && (
+        <CompareDialog
+          open={comparing}
+          onOpenChange={setComparing}
+          leftTab={activeTab}
+          tabs={allTabs}
+          activeConnectionId={activeId}
+          readOnly={config.execution.readOnly}
+          onCompared={() => {
+            setOutputTab("compare");
+            if (refs.bottom.current?.isCollapsed()) refs.bottom.current.expand();
+          }}
+        />
+      )}
 
       <ConfirmWritesDialog
         pending={exec.pending}
