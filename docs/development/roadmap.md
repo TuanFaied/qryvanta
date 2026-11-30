@@ -100,8 +100,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 - ✅ Row-count overlay from probes, actual plans and estimates (in that order of trust), marked
   "unavailable" where not measurable; dropped rows and fan-out at joins, live as probes finish, and
   in `diagnose --format json` (#77)
-- Result comparison: key-based, selected columns, or full row (multiset). Added, removed,
-  changed, and duplicate-count differences, with correct handling of NULLs and types
+- ✅ Result comparison (`internal/compare`): key-based, selected columns, or full row (multiset).
+  Added, removed, changed, and duplicate-count differences, with values compared by SQL type and
+  NULLs handled explicitly; `qryvanta-cli compare` (#78)
 - Side-by-side viewer
 
 ## Phase 8: Sessions, history, reports ⬜

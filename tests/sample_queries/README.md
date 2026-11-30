@@ -31,7 +31,9 @@ They serve three purposes:
    Check that existing scenarios still hold.
 2. Add `NN_name.buggy.sql` and `NN_name.correct.sql`. Start each with a comment stating the
    question and the bug. Use `ORDER BY` so row checks are deterministic.
-3. Add the entry to `manifest.json`: row counts plus a few cell checks that show the difference.
+3. Add the entry to `manifest.json`: row counts plus a few cell checks that show the difference,
+   and `comparison`: the result comparison of the buggy against the corrected result (its `key`,
+   when the result has one, and the same, added, removed and changed counts).
 4. Run the integration tests (see [docs/development/setup.md](../../docs/development/setup.md)).
 
 All names and values are synthetic.

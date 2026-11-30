@@ -8,9 +8,12 @@ import (
 	"testing"
 
 	"github.com/TuanFaied/qryvanta/internal/app"
+	"github.com/TuanFaied/qryvanta/internal/compare"
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
+	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
 	"github.com/TuanFaied/qryvanta/internal/rowcount"
+	"slices"
 )
 
 func diagnoseCmd(t *testing.T, ctx context.Context, opts app.Options, args ...string) (stdout, stderr string, code int) {
@@ -205,5 +208,49 @@ func TestWriteRowCounts(t *testing.T) {
 	writeRowCounts(&out, []rowCountStatement{{Kind: "select", Steps: []rowCountStepJSON{{Out: rowcount.Count{}}}}})
 	if out.Len() != 0 {
 		t.Errorf("a statement with nothing measured printed %q", out.String())
+	}
+}
+
+func TestCompareFlags(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--left", "a.sql", "--right", "b.sql"}, "--conn is required"},
+		{[]string{"--conn", "x", "--left", "a.sql"}, "--left and --right"},
+		{[]string{"--conn", "x", "--left", "a", "--right", "b", "--format", "csv"}, "--format must be text or json"},
+		{[]string{"--conn", "x", "--left", "a", "--right", "b", "--map", "Name"}, "--map takes left=right pairs"},
+	} {
+		if _, err := parseCompareFlags(c.args); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: %v, want %q", c.args, err, c.want)
+		}
+	}
+	o, err := parseCompareFlags([]string{"--conn", "x", "--left", "a", "--right", "b", "--key", "ID, Region", "--map", "Name=FullName",
+		"--case-insensitive"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := o.options()
+	if !slices.Equal(opts.Keys, []string{"ID", "Region"}) || opts.Mapping["Name"] != "FullName" || opts.Strings != "caseInsensitive" {
+		t.Fatalf("options = %+v", opts)
+	}
+}
+
+func TestWriteComparison(t *testing.T) {
+	left := compare.Side{Columns: []executor.Column{{Name: "ID", Type: "INT"}, {Name: "Name", Type: "NVARCHAR"}},
+		Rows: [][]executor.Value{{int64(1), "Ann"}, {int64(2), "Bob"}}}
+	right := compare.Side{Columns: left.Columns, Rows: [][]executor.Value{{int64(1), "Anne"}, {int64(3), nil}}}
+	res, err := compare.Compare(left, right, compare.Options{Keys: []string{"ID"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	writeComparison(&out, res, "a.sql", "b.sql")
+	for _, want := range []string{"The results differ.", "Mode: key.", "Compared columns: ID (key), Name",
+		"Same 0, changed 1, added 1, removed 1", "~ key 1: Name", "left:  1 | Ann", "right: 1 | Anne", "- 2 | Bob", "+ 3 | NULL",
+		"Note: NULL is treated as equal"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output does not contain %q:\n%s", want, out.String())
+		}
 	}
 }

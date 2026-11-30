@@ -388,6 +388,33 @@ qryvanta-cli diagnose --file query.sql --format json --fail-on medium
 - Probes run under the read-only session guard with the probe timeout, two at a time, as in the
   desktop app.
 
+## Comparing results from the CLI
+
+`qryvanta-cli compare` runs two queries on one connection, under read-only mode and the limits
+as usual, and compares their first result sets exactly (architecture D6a):
+
+```bash
+qryvanta-cli compare --conn fixtures --left tests/sample_queries/01_employees_without_department.buggy.sql --right tests/sample_queries/01_employees_without_department.correct.sql --key EmployeeID
+```
+
+| Flag | Meaning |
+|---|---|
+| `--key COL,...` | Match rows by these columns. The output lists added, removed and changed rows, with the changed columns. Duplicate keys are reported, not compared. |
+| `--columns COL,...` | Compare only these columns. Without `--key` they are compared as multisets; with it, only they are checked for changes. |
+| (neither) | Whole rows are compared as multisets: duplicates count ("3× left, 1× right"). |
+| `--map LEFT=RIGHT,...` | Pair columns whose names differ. Others match by name, ignoring case. |
+| `--case-insensitive` | Compare strings ignoring case. By default strings compare exactly; collations are not guessed. |
+| `--format text\|json` | `text` lists up to 50 differences; `json` prints the full diff model. |
+
+- Values compare by type: `1.0` equals `1.00`, dates compare as instants, and NULL equals NULL
+  (the output notes it).
+- A truncated result makes the comparison incomplete, never equal.
+- Exit codes:
+  - `0`: equal;
+  - `1`: different or incomplete;
+  - `2`: usage error;
+  - `4`: a query failed, or the columns cannot be compared (missing, or incompatible types).
+
 ## Notes
 
 - `frontend/dist/.gitkeep` is committed so that `go build` and `go test ./...` work on a fresh clone

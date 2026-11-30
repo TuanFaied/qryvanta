@@ -80,7 +80,7 @@ internal/
   diagnostics/         Finding, Evidence, Severity, Classification and their validation
   instrumentation/     Probe query templates and the interpretation of their results
   plan/                Showplan XML parsing into an operator graph, linked to the script
-  compare/             (Phase 7) Deterministic result comparison
+  compare/             Deterministic result comparison (#78)
   session/             (Phase 8) Debugging sessions and history
   report/              (Phase 8) JSON / Markdown / HTML report rendering
   storage/             (Phase 8) SQLite persistence and retention
@@ -606,6 +606,51 @@ value was estimated or measured.
   - `QRY-JOIN-003` (actual plans only), by a join operator mapped to its condition that returned
     more rows than its outer input.
 - **An estimated plan never gives a finding that needs measured rows.**
+
+### D6a. Result comparison
+
+`internal/compare` compares two result sets exactly, for example a buggy query's result against
+the corrected one's. It is pure (no I/O) and deterministic: the same inputs give the same diff
+whatever the order of their rows. Memory is O(rows): rows are reduced to canonical values and
+hashed, never compared pairwise.
+
+- **Modes:**
+  - **Key** (`Options.Keys`): rows are matched by key and reported as added, removed or changed,
+    with the changed columns. A key on several rows of one side is reported as a duplicate key
+    and its rows are not compared. No row is picked over another.
+  - **Columns** (`Options.Columns` without keys): only those columns are compared, as multisets.
+  - **Multiset** (neither): whole rows are compared as multisets, so duplicates count. A
+    difference reads "3× on the left, 1× on the right".
+- **Values compare by SQL semantics,** by the column's type, not its display text:
+  - exact numerics as decimals (`1.0` = `1.00`; `INT` against `DECIMAL` too);
+  - a column that is `FLOAT` or `REAL` on either side compares as floats;
+  - `DATE` and the datetime types as instants at their precision;
+  - `DATETIMEOFFSET` by instant, so two offsets of one moment are equal;
+  - `TIME` as a time of day;
+  - strings exactly or case-insensitively, chosen explicitly. Accents and trailing spaces
+    always count, and collations are not guessed;
+  - binary by bytes, GUIDs ignoring case, `BIT` as a boolean;
+  - NULL equal to NULL. The result's notes say so, since in SQL `NULL = NULL` is unknown.
+
+  Columns of incompatible kinds (a number against a string, a date against an offset) are a
+  `ColumnError` that names them.
+- **Columns** match by name, ignoring case, or by `Options.Mapping` for names that differ. A
+  column on one side only is listed and not compared, and the results are then not equal. A
+  missing key or chosen column is an error.
+- **Bounded and honest:** the inputs are the in-memory results, up to the row limit.
+  - A truncated side makes the comparison incomplete (`Complete: false`, with the reason).
+  - So do binary values longer than the results keep (512 bytes), which compare by their first
+    bytes and length only.
+  - An incomplete comparison is never "equal".
+- **Output:** a stable diff model (`compare.Result`), ordered by value, for the viewer (#79),
+  the CLI and reports. `qryvanta-cli compare` runs two queries under read-only mode and the
+  limits and compares their first result sets.
+- **Tests:**
+  - table-driven tests for every mode and value rule;
+  - property tests: a result against itself is equal, swapping the sides inverts the diff, and
+    row order never changes it;
+  - an integration test in which each sample scenario's buggy result against its corrected one
+    gives the difference the manifest documents (`comparison`).
 
 ### D7. Local storage and credentials
 

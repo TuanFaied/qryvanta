@@ -36,13 +36,25 @@ type scenario struct {
 	// PlanEvidence are findings of the buggy query that its execution plan gives evidence for
 	// (estimated and actual plans alike); corrected queries never get plan evidence.
 	PlanEvidence []expectedPlanEvidence `json:"planEvidence"`
-	Buggy        expectation            `json:"buggy"`
-	Correct      expectation            `json:"correct"`
+	// Comparison is the difference between the buggy and the corrected result (compare), matched
+	// by Key when the manifest gives one, else as multisets.
+	Comparison *expectedComparison `json:"comparison"`
+	Buggy      expectation         `json:"buggy"`
+	Correct    expectation         `json:"correct"`
 }
 
 type expectedFinding struct {
 	Rule           string `json:"rule"`
 	Classification string `json:"classification"`
+}
+
+type expectedComparison struct {
+	Key            []string `json:"key,omitempty"`
+	Same           int      `json:"same"`
+	Added          int      `json:"added"`
+	Removed        int      `json:"removed"`
+	Changed        int      `json:"changed"`
+	ChangedColumns []string `json:"changedColumns,omitempty"`
 }
 
 type expectedPlanEvidence struct {
