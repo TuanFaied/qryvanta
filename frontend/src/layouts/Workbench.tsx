@@ -25,6 +25,7 @@ import { useConnectionStore } from "@/stores/connection-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useAnalysisStore } from "@/stores/analysis-store";
 import { useComparisonStore } from "@/stores/comparison-store";
+import { useHistoryStore } from "@/stores/history-store";
 import { useExecutionStore } from "@/stores/execution-store";
 import { currentDiagnostics, useSyntaxStore } from "@/stores/syntax-store";
 import { useSchemaStore } from "@/stores/schema-store";
@@ -186,6 +187,11 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
   // Syntax errors of the active tab, for the status bar (only when current for its text).
   const activeTab = useEditorStore((s) => s.tabs.find((t) => t.id === s.activeId) ?? null);
   const allTabs = useEditorStore((s) => s.tabs);
+  // The history database: the status bar warns when it is enabled but unavailable.
+  const historyStatus = useHistoryStore((s) => s.status);
+  useEffect(() => {
+    void useHistoryStore.getState().refresh();
+  }, [config.history.enabled]);
   // "Compare with…" on the active tab's result, and the comparison it opens.
   const [comparing, setComparing] = useState(false);
   const hasComparison = useComparisonStore((s) => s.left !== null || s.running || s.error !== null);
@@ -407,6 +413,7 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
         parser={parserStatus}
         onRecheckParser={checkParser}
         problems={problems}
+        history={historyStatus}
         onShowProblems={() => problems[0] && editorRef.current?.revealLine(problems[0].line)}
       />
 

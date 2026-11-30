@@ -1,7 +1,7 @@
 import { AlertTriangle, CircleHelp, CircleX, Loader2, ShieldAlert, ShieldCheck, UserCheck, UserCog } from "lucide-react";
 import { describeAccess } from "@/features/connections/access";
 import { cn } from "@/lib/utils";
-import type { Config, Diagnostic, ParserStatus, ServerInfo, WriteAccess } from "@/services/backend";
+import type { Config, Diagnostic, HistoryStatus, ParserStatus, ServerInfo, WriteAccess } from "@/services/backend";
 
 interface StatusBarProps {
   config: Config;
@@ -17,6 +17,8 @@ interface StatusBarProps {
   /** Syntax errors in the active editor tab. */
   problems?: Diagnostic[];
   onShowProblems?: () => void;
+  /** The history database; a warning is shown only when it is enabled but unavailable. */
+  history?: HistoryStatus | null;
 }
 
 function shortVersion(s: ServerInfo): string {
@@ -38,6 +40,7 @@ export function StatusBar({
   onRecheckParser,
   problems = [],
   onShowProblems,
+  history,
 }: StatusBarProps) {
   const { readOnly, timeoutSeconds, maxRows } = config.execution;
   return (
@@ -80,6 +83,16 @@ export function StatusBar({
             .join("\n")}${problems.length > 5 ? `\n…and ${problems.length - 5} more` : ""}\n\nClick to go to the first one.`}
         >
           <CircleX className="size-3.5" /> {problems.length === 1 ? "1 problem" : `${problems.length} problems`}
+        </button>
+      )}
+      {history?.enabled && !history.available && (
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex shrink-0 items-center gap-1 rounded-sm px-1 text-warning hover:bg-accent"
+          title={`History is off: ${history.reason}\n\nQueries and analysis work as usual; nothing is recorded. Click to open the History settings.`}
+        >
+          <AlertTriangle className="size-3.5" /> History off
         </button>
       )}
       {parser && !parser.available && (

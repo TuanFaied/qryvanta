@@ -148,3 +148,30 @@ func TestLoadRejectsMalformedJSON(t *testing.T) {
 		t.Fatal("Load(malformed) succeeded")
 	}
 }
+
+func TestHistoryLimits(t *testing.T) {
+	cfg := Default()
+	if !cfg.History.StoreSQLText || cfg.History.MaxSessions != 500 || cfg.History.ResultSampleRows != 50 {
+		t.Fatalf("history defaults = %+v", cfg.History)
+	}
+	cfg.History.MaxSessions = 0
+	cfg.History.ResultSampleRows = MaxSampleRows + 1
+	var ve *ValidationError
+	if err := cfg.Validate(); !errors.As(err, &ve) || ve.Fields["history.maxSessions"] == "" || ve.Fields["history.resultSampleRows"] == "" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestOlderConfigFilesGetTheNewHistoryDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"schemaVersion":1,"history":{"enabled":true,"retentionDays":7,"storeResultSamples":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.History.RetentionDays != 7 || !cfg.History.StoreSQLText || cfg.History.MaxSessions != 500 || cfg.History.ResultSampleRows != 50 {
+		t.Fatalf("history = %+v", cfg.History)
+	}
+}

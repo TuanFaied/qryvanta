@@ -7,6 +7,7 @@ import { QryvantaCloseRequested, QryvantaDiagnosis, QryvantaExecution, QryvantaP
 import {
   AnalysisService,
   CompareService,
+  HistoryService,
   AppService,
   ConnectionService,
   FileService,
@@ -35,6 +36,7 @@ import type {
   PlanInfo,
   CompareOptions,
   Comparison,
+  HistoryResult,
   ProbeEvent,
   ProbeRun,
   QueryStructure,
@@ -75,7 +77,8 @@ export type { DiagnosisEvent, StepEvent };
 export type { PlanInfo };
 export type { NodeGap, PlanGraph };
 export type { QueryStructure, ProbeEvent, RowCounts };
-export type { CompareOptions, Comparison };
+export type { CompareOptions, Comparison, HistoryResult };
+export type { HistoryStatus } from "../../bindings/github.com/TuanFaied/qryvanta/internal/app/models";
 export type {
   AlignedRow,
   ColumnPair as ComparedColumn,
@@ -313,6 +316,15 @@ export const backend = {
    * A plan of a recent run as an operator graph, linked to the run's SQL where unambiguous.
    * error is set when it cannot be shown (no longer kept, unsupported version).
    */
+  /** Whether the local history database is on and working, and how much it holds. */
+  historyStatus: () => call("Read the history status", () => HistoryService.Status()),
+
+  /** Deletes all history and compacts the file. */
+  clearHistory: (): Promise<HistoryResult> => call("Clear history", () => HistoryService.Clear()),
+
+  /** Renames the history file (kept, never deleted) and starts a new, empty one. */
+  moveHistoryAside: (): Promise<HistoryResult> => call("Move the history file aside", () => HistoryService.MoveAside()),
+
   /**
    * Compares two result sets exactly (architecture D6a) and aligns every row for the viewer. The
    * rows go to the backend for the comparison only; nothing is kept there.

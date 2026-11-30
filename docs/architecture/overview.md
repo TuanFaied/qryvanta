@@ -655,9 +655,8 @@ hashed, never compared pairwise.
 ### D7. Local storage and credentials
 
 - Config: JSON at `%AppData%\Qryvanta\config.json` (the OS user config directory), written atomically.
-- Metadata and history: SQLite through `modernc.org/sqlite` (pure Go, so the build stays
-  `CGO_ENABLED=0`). By default it stores SQL text, timings, row counts, and findings, but
-  **no result rows**. A retention policy prunes old sessions.
+- History: `history.db` next to `config.json` (#80, `internal/storage`). See *The history
+  database* below.
 - Connection profiles: `connections.json` next to `config.json`, written atomically. Profiles
   have no password field.
 - Secrets: Windows Credential Manager through `github.com/zalando/go-keyring`, as generic
@@ -666,6 +665,41 @@ hashed, never compared pairwise.
 - `connection.Manager` keeps the two consistent. A failed save rolls back the credential
   change, and deleting a profile removes its credential first, so a secret is never orphaned.
   Windows-authentication profiles never store a password.
+
+**The history database (#80).** `internal/storage` keeps debugging sessions and their runs in
+SQLite, through `modernc.org/sqlite`. It is pure Go, so the build stays `CGO_ENABLED=0`, and CI
+checks that for Windows and Linux.
+
+- **File:** `%AppData%\Qryvanta\history.db`, next to `config.json` (and its `-wal` and `-shm`
+  files). WAL mode, foreign keys on, a 5-second busy timeout.
+- **Schema:**
+  - Versioned by `PRAGMA user_version`, with migrations embedded in the binary
+    (`internal/storage/migrations/NNNN_name.sql`).
+  - At startup each pending migration runs in its own transaction, so a failed migration leaves
+    the previous version intact.
+  - A file written by a newer Qryvanta is refused, never downgraded.
+- **What is stored**, per run: SQL text, connection profile ID and name, database, start and end
+  times, elapsed time, row count, outcome and error. Also findings (rule, severity,
+  classification, title and the finding's details), probes (their SQL, summary and single
+  aggregate row), and plan XML when captured.
+  - **No result rows**, unless *Store result samples* is on. That setting is off by default; each
+    sample is capped by *Result sample size* (50 rows by default) and at 256 KB.
+  - **Store SQL text** (on by default) can be turned off. Then no SQL is kept at all: not the
+    query, not the probe SQL, not the plan XML (it contains the statements), and not the finding
+    details (their evidence quotes the SQL).
+  - Passwords and connection strings have no column. A test checks the schema for them.
+- **Retention:** *Keep history for* (30 days) and *Keep at most* (500 sessions). Pruning runs at
+  startup, once a day, and when the limits are lowered. Deleting a session deletes everything it
+  holds.
+  - **Clear history** deletes everything, then runs `VACUUM` and truncates the WAL, so deleted
+    SQL text does not stay in free pages.
+- **Never fatal:** a damaged, locked or newer file never stops the app. History is off, the status
+  bar says "History off" with the reason, and Settings > History offers to move the file aside.
+  It is renamed to `history.db.broken-<time>`, never deleted, and a new history starts.
+- **Access:** writes go through one mutex, and reads run in parallel (WAL). Every query is
+  parameterized.
+- **Who uses it:** the desktop app opens the database (`Core.HistoryStore`). CLI commands don't
+  (`Options.DisableHistory`). Recording runs and sessions, and the history UI, come with #81.
 
 ### D7a. Connecting to SQL Server
 

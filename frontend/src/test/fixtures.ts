@@ -63,7 +63,7 @@ export function testConfig(): Config {
       lockTimeoutSeconds: 5,
     },
     formatting: { keywordCase: KeywordCase.KeywordUpper, indentSize: 4, useTabs: false },
-    history: { enabled: true, retentionDays: 30, storeResultSamples: false },
+    history: { enabled: true, retentionDays: 30, maxSessions: 500, storeSqlText: true, storeResultSamples: false, resultSampleRows: 50 },
     logging: { level: LogLevel.LogInfo, logSqlText: false },
   };
 }

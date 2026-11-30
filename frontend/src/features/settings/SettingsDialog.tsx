@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { KeywordCase, LogLevel, Theme, type AppInfo, type Config, type SaveResult } from "@/services/backend";
+import { useHistoryStore } from "@/stores/history-store";
 import { applyDraft, numericFields, toDraft, type NumericDraft, type NumericPath } from "./settings-form";
 
 interface SettingsDialogProps {
@@ -201,17 +202,26 @@ export function SettingsDialog({ open, onOpenChange, config, info, onSave, onLoa
             <Section title="History">
               <SwitchRow
                 label="Keep debugging history"
-                description="Stores SQL text, timings, row counts and findings on this computer."
+                description="Stores SQL text, timings, row counts and findings on this computer. Never passwords, connection strings or result rows."
                 checked={draft.history.enabled}
                 onChange={(enabled) => setSection("history", { enabled })}
               />
               {numberField("history.retentionDays")}
+              {numberField("history.maxSessions")}
+              <SwitchRow
+                label="Store SQL text"
+                description="Off, no query text is kept: not the queries, the probe SQL, plans or finding details that quote them."
+                checked={draft.history.storeSqlText}
+                onChange={(storeSqlText) => setSection("history", { storeSqlText })}
+              />
               <SwitchRow
                 label="Store result samples"
                 description="Saves a few result rows with each session. Results may contain sensitive data."
                 checked={draft.history.storeResultSamples}
                 onChange={(storeResultSamples) => setSection("history", { storeResultSamples })}
               />
+              {draft.history.storeResultSamples && numberField("history.resultSampleRows")}
+              <HistoryFile />
             </Section>
 
             <Section title="Logging">
@@ -373,6 +383,64 @@ function SwitchRow({
         <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
       </div>
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+/** Where history is kept, how much it holds, and Clear history / Move aside. */
+function HistoryFile() {
+  const { status, message, busy, refresh, clear, moveAside } = useHistoryStore();
+  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  if (!status) return null;
+  return (
+    <div className="space-y-2 rounded-md border p-3 text-xs" aria-label="History file">
+      <p className="text-muted-foreground">
+        File: <code className="selectable font-mono text-[11px]">{status.path}</code>. It contains SQL text unless “Store SQL
+        text” is off.
+      </p>
+      {status.available ? (
+        <p>
+          {status.sessions.toLocaleString("en-US")} sessions, {status.runs.toLocaleString("en-US")} runs.
+        </p>
+      ) : status.enabled ? (
+        <p role="alert" className="flex items-start gap-1.5 text-warning">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          History is off: {status.reason}
+        </p>
+      ) : (
+        <p className="text-muted-foreground">History is turned off.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {status.available && (
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setConfirmClear(true)}>
+            Clear history…
+          </Button>
+        )}
+        {status.canMoveAside && (
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void moveAside()}>
+            Move the file aside and start a new history
+          </Button>
+        )}
+      </div>
+      {message && <p aria-live="polite">{message}</p>}
+      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all history?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes {status.sessions.toLocaleString("en-US")} sessions and {status.runs.toLocaleString("en-US")} runs,
+              with their SQL text, findings, probes and plans, and compacts the file. It cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void clear()}>Clear history</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

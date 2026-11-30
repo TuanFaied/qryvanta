@@ -108,9 +108,12 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   added/removed/changed rows and cells, duplicate counts, differences-only filter, truncation
   warning and copy as TSV (#79)
 
-## Phase 8: Sessions, history, reports ⬜
+## Phase 8: Sessions, history, reports 🚧
 
-- SQLite store (modernc), sessions, history, retention policy
+- ✅ SQLite history store (`internal/storage`): embedded migrations, WAL, retention, Clear
+  history, privacy settings (no SQL text, no result rows by default), damaged files moved aside
+  (#80)
+- Sessions and query history: recording runs, the history UI
 - Reports: JSON (versioned schema, the public contract), Markdown, HTML
 - CLI: `qryvanta-cli report <session> --format md`
 

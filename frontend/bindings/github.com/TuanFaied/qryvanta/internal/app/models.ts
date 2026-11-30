@@ -6,6 +6,35 @@
 import * as diagnostics$0 from "../diagnostics/models.js";
 
 /**
+ * HistoryStatus describes the history database for the UI.
+ */
+export interface HistoryStatus {
+    /**
+     * Enabled is the setting (Settings > History).
+     */
+    "enabled": boolean;
+
+    /**
+     * Available is true when history is enabled and the database is open.
+     */
+    "available": boolean;
+    "path": string;
+
+    /**
+     * Reason says why an enabled history is unavailable.
+     */
+    "reason": string;
+
+    /**
+     * CanMoveAside is true when the file exists but is damaged or from a newer version: moving
+     * it aside starts an empty history.
+     */
+    "canMoveAside": boolean;
+    "sessions": number;
+    "runs": number;
+}
+
+/**
  * MetadataStatus says what the metadata rules could check.
  */
 export interface MetadataStatus {

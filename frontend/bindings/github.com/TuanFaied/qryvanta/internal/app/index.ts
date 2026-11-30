@@ -7,6 +7,7 @@ export {
 } from "./models.js";
 
 export type {
+    HistoryStatus,
     MetadataStatus,
     StepEvent,
     UnresolvedTable

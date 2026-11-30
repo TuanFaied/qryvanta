@@ -57,17 +57,33 @@ export interface Formatting {
 }
 
 /**
- * History controls local session history retention.
+ * History controls the local history database (architecture D7): what it keeps and for how long.
  */
 export interface History {
     "enabled": boolean;
     "retentionDays": number;
 
     /**
+     * MaxSessions keeps at most this many debugging sessions; older ones are pruned.
+     */
+    "maxSessions": number;
+
+    /**
+     * StoreSQLText stores query text (and probe SQL, plan XML and finding details, which quote
+     * it). Off, no SQL text is stored at all.
+     */
+    "storeSqlText": boolean;
+
+    /**
      * StoreResultSamples stores a small sample of result rows with each session. Off by default
      * because results may contain sensitive data.
      */
     "storeResultSamples": boolean;
+
+    /**
+     * ResultSampleRows caps each stored result sample.
+     */
+    "resultSampleRows": number;
 }
 
 /**
