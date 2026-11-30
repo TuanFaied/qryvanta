@@ -3,7 +3,7 @@
  * never from ../bindings directly, so the transport can change without touching the UI.
  */
 import { Events } from "@wailsio/runtime";
-import { QryvantaCloseRequested, QryvantaDiagnosis, QryvantaExecution } from "../../bindings/events";
+import { QryvantaCloseRequested, QryvantaDiagnosis, QryvantaExecution, QryvantaProbe } from "../../bindings/events";
 import {
   AnalysisService,
   AppService,
@@ -32,8 +32,10 @@ import type {
   NodeGap,
   PlanGraph,
   PlanInfo,
+  ProbeEvent,
   ProbeRun,
   QueryStructure,
+  RowCounts,
   ExecutionEvent,
   SyntaxCheck,
   FileDocument,
@@ -69,7 +71,14 @@ export type { Dismissal, Probe, ProbeParam, ProbeResult, ProbeRun };
 export type { DiagnosisEvent, StepEvent };
 export type { PlanInfo };
 export type { NodeGap, PlanGraph };
-export type { QueryStructure };
+export type { QueryStructure, ProbeEvent, RowCounts };
+export type {
+  Change as RowChange,
+  Count as RowCount,
+  Overlay as RowCountOverlay,
+  Statement as RowCountStatement,
+  Step as RowCountStep,
+} from "../../bindings/github.com/TuanFaied/qryvanta/internal/rowcount/models";
 export type {
   Edge as StructureEdge,
   Graph as StructureGraph,
@@ -300,6 +309,23 @@ export const backend = {
       const statements = (res.graph.statements ?? []).map((st) => ({ ...st, nodes: st.nodes ?? [], edges: st.edges ?? [] }));
       return { ...res, graph: { ...res.graph, statements } };
     }),
+
+  /**
+   * The row-count overlay of an analysis: each logical step's rows and where the count comes
+   * from (probe, actual plan, estimate), or unavailable. Includes probes that finished so far.
+   */
+  rowCounts: (analysisId: string): Promise<RowCounts> =>
+    call("Show row counts", async () => {
+      const res = await AnalysisService.RowCounts(analysisId);
+      const statements = (res.overlay.statements ?? []).map((st) => ({
+        ...st,
+        steps: (st.steps ?? []).map((s) => ({ ...s, changes: (s.changes ?? []).map((c) => ({ ...c, findings: c.findings ?? [] })) })),
+      }));
+      return { ...res, overlay: { statements } };
+    }),
+
+  /** Subscribes to "a probe finished" events (the overlay refreshes). Returns an unsubscribe function. */
+  onProbeEvent: (handler: (event: ProbeEvent) => void): (() => void) => Events.On(QryvantaProbe, (e) => handler(e.data)),
 
   planGraph: (runId: string, index: number): Promise<PlanGraph> =>
     call("Show the plan", async () => {

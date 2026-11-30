@@ -63,6 +63,10 @@
             "length": 7,
             "line": 11,
             "column": 27
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Log"
           }
         },
         {

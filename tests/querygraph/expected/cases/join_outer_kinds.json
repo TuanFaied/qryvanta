@@ -21,6 +21,9 @@
             "length": 1,
             "line": 3,
             "column": 6
+          },
+          "object": {
+            "name": "a"
           }
         },
         {
@@ -32,6 +35,9 @@
             "length": 1,
             "line": 4,
             "column": 11
+          },
+          "object": {
+            "name": "b"
           }
         },
         {
@@ -56,6 +62,9 @@
             "length": 1,
             "line": 5,
             "column": 18
+          },
+          "object": {
+            "name": "c"
           }
         },
         {
@@ -80,6 +89,9 @@
             "length": 1,
             "line": 6,
             "column": 11
+          },
+          "object": {
+            "name": "d"
           }
         },
         {

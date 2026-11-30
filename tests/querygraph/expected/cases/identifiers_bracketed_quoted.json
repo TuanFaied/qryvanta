@@ -21,7 +21,13 @@
             "length": 42,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "database": "Sales Data",
+            "schema": "dbo",
+            "name": "Order Details"
+          },
+          "alias": "od"
         },
         {
           "id": "n2",

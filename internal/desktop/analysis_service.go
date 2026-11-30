@@ -14,6 +14,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
 	"github.com/TuanFaied/qryvanta/internal/parser"
 	"github.com/TuanFaied/qryvanta/internal/querygraph"
+	"github.com/TuanFaied/qryvanta/internal/rowcount"
 )
 
 // EventDiagnosis carries the step statuses of a running diagnosis to the frontend.
@@ -21,10 +22,21 @@ const EventDiagnosis = "qryvanta:diagnosis"
 
 func init() {
 	application.RegisterEvent[DiagnosisEvent](EventDiagnosis)
+	application.RegisterEvent[ProbeEvent](EventProbe)
 }
 
 // DiagnosisEvent is one step status of a diagnosis ("Execute with debugging"). The frontend drops
 // events whose RunID is not the diagnosis it shows.
+// EventProbe announces that one approved probe finished, so the row-count overlay can update
+// before the whole run ends.
+const EventProbe = "qryvanta:probe"
+
+// ProbeEvent names the analysis and the probe that just finished.
+type ProbeEvent struct {
+	AnalysisID string `json:"analysisId"`
+	ProbeID    string `json:"probeId"`
+}
+
 type DiagnosisEvent struct {
 	RunID  string         `json:"runId"`
 	Step   app.Step       `json:"step"`
@@ -37,8 +49,9 @@ type DiagnosisEvent struct {
 // AnalysisService runs the diagnostic rules for the analysis panel. It executes nothing but
 // probes the user approved; with a connection it reads catalog metadata for the metadata rules.
 type AnalysisService struct {
-	core *app.Core
-	emit func(DiagnosisEvent)
+	core      *app.Core
+	emit      func(DiagnosisEvent)
+	emitProbe func(ProbeEvent)
 	// queries keeps the plans of recent runs, for a diagnosis that uses a run's actual plan.
 	queries *QueryService
 }
@@ -52,11 +65,16 @@ func NewAnalysisService(core *app.Core, queries *QueryService) *AnalysisService 
 		}
 	})
 	s.queries = queries
+	s.emitProbe = func(e ProbeEvent) {
+		if a := application.Get(); a != nil {
+			a.Event.Emit(EventProbe, e)
+		}
+	}
 	return s
 }
 
 func newAnalysisService(core *app.Core, emit func(DiagnosisEvent)) *AnalysisService {
-	return &AnalysisService{core: core, emit: emit}
+	return &AnalysisService{core: core, emit: emit, emitProbe: func(ProbeEvent) {}}
 }
 
 // Analysis is the analysis panel's view of a script.
@@ -204,12 +222,32 @@ type ProbeRun struct {
 // RunProbes runs the probes the user approved, by ID, for an analysis. The SQL comes from the
 // analysis kept on the server, never from the caller. Cancelling the call cancels every probe.
 func (s *AnalysisService) RunProbes(ctx context.Context, analysisID string, probeIDs []string) ProbeRun {
-	run, err := s.core.RunProbes(ctx, analysisID, probeIDs)
+	run, err := s.core.RunProbesNotify(ctx, analysisID, probeIDs, func(r instrumentation.Result) {
+		s.emitProbe(ProbeEvent{AnalysisID: analysisID, ProbeID: r.ProbeID})
+	})
 	if err != nil {
 		return ProbeRun{Error: err.Error(), Results: []instrumentation.Result{}, Findings: []diagnostics.Finding{},
 			Dismissed: []instrumentation.Dismissal{}}
 	}
 	return ProbeRun{Results: run.Results, Findings: run.Findings, Dismissed: run.Dismissed}
+}
+
+// RowCounts is the row-count overlay of an analysis for the Structure view.
+type RowCounts struct {
+	// Error is set when the analysis is no longer kept; analyze again.
+	Error   string           `json:"error"`
+	Overlay rowcount.Overlay `json:"overlay"`
+}
+
+// RowCounts returns the rows each logical step of an analysis produced, from its probe results
+// (including those of a run in progress) and its plans, with where each count comes from. Steps
+// nothing measured are unavailable. The node IDs are those of Structure for the same SQL.
+func (s *AnalysisService) RowCounts(analysisID string) RowCounts {
+	_, overlay, err := s.core.RowCounts(analysisID)
+	if err != nil {
+		return RowCounts{Error: err.Error(), Overlay: rowcount.Overlay{Statements: []rowcount.Statement{}}}
+	}
+	return RowCounts{Overlay: overlay}
 }
 
 // ForgetMetadata drops the cached catalog metadata of a connection, so the next analysis reads

@@ -75,6 +75,13 @@ export interface Node {
      * Unsupported is the ScriptDom class of an opaque node.
      */
     "unsupported"?: string;
+
+    /**
+     * Object is a table source's name as written (schema and name; no schema when omitted), and
+     * Alias its alias, so measurements of a table can be placed on its source.
+     */
+    "object"?: parser$0.ObjectName | null;
+    "alias"?: string;
 }
 
 /**

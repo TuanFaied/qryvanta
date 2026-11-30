@@ -21,7 +21,12 @@
             "length": 27,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Bestellungen â‚¬"
+          },
+          "alias": "b"
         },
         {
           "id": "n2",

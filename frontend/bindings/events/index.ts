@@ -23,3 +23,8 @@ export const QryvantaDiagnosis = "qryvanta:diagnosis";
  */
 export const QryvantaExecution = "qryvanta:execution";
 
+/**
+ * Name of the custom event "qryvanta:probe".
+ */
+export const QryvantaProbe = "qryvanta:probe";
+

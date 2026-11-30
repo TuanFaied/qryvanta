@@ -21,7 +21,12 @@
             "length": 16,
             "line": 2,
             "column": 15
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "OrderLines"
+          },
+          "alias": "l"
         },
         {
           "id": "n2",
@@ -32,7 +37,12 @@
             "length": 12,
             "line": 2,
             "column": 37
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n3",
@@ -113,6 +123,10 @@
             "length": 7,
             "line": 3,
             "column": 13
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Log"
           }
         },
         {

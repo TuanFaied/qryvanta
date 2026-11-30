@@ -1,5 +1,14 @@
 import { create } from "zustand";
-import { backend, type Analysis, type DebugPlan, type DiagnosisEvent, type Dismissal, type ProbeResult } from "@/services/backend";
+import {
+  backend,
+  type Analysis,
+  type DebugPlan,
+  type DiagnosisEvent,
+  type Dismissal,
+  type ProbeEvent,
+  type ProbeResult,
+  type RowCountOverlay,
+} from "@/services/backend";
 
 /** The steps of Execute with debugging, in order. */
 export const debugSteps = ["parse", "static", "metadata", "plan", "probes", "runProbes"] as const;
@@ -51,6 +60,12 @@ interface AnalysisStoreState {
   probes: ProbeState;
   /** The step statuses of Execute with debugging; null for a plain Analyze. */
   steps: StepState[] | null;
+  /** Row counts of the current analysis's steps, refreshed as probes finish; null before any. */
+  rowCounts: RowCountOverlay | null;
+  /** Reloads the row counts of the current analysis. */
+  refreshRowCounts: () => Promise<void>;
+  /** A probe of the current analysis finished: its count reaches the overlay at once. */
+  applyProbeEvent: (event: ProbeEvent) => void;
   /** Runs Execute with debugging's flow on target; a newer run cancels the older one. Without
    * plan, no plan is read. */
   diagnose: (target: AnalysisTarget, plan?: DebugPlan) => Promise<void>;
@@ -72,6 +87,9 @@ let inFlight: AbortController | null = null;
 let probesInFlight: AbortController | null = null;
 let diagnosisRun = "";
 let runCounter = 0;
+// Row-count reloads: one at a time, and one more when asked again meanwhile.
+let rowCountsLoading = false;
+let rowCountsAgain = false;
 
 export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   target: null,
@@ -80,6 +98,34 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   error: null,
   probes: noProbes,
   steps: null,
+  rowCounts: null,
+
+  refreshRowCounts: async () => {
+    if (rowCountsLoading) {
+      rowCountsAgain = true;
+      return;
+    }
+    rowCountsLoading = true;
+    try {
+      do {
+        rowCountsAgain = false;
+        const id = get().result?.id;
+        if (!id) return;
+        try {
+          const rc = await backend.rowCounts(id);
+          if (get().result?.id === id) set({ rowCounts: rc.error ? null : rc.overlay });
+        } catch {
+          if (get().result?.id === id) set({ rowCounts: null });
+        }
+      } while (rowCountsAgain);
+    } finally {
+      rowCountsLoading = false;
+    }
+  },
+
+  applyProbeEvent: (event) => {
+    if (event.analysisId && event.analysisId === get().result?.id) void get().refreshRowCounts();
+  },
 
   analyze: async (target) => {
     inFlight?.abort();
@@ -87,11 +133,12 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     diagnosisRun = "";
     const controller = new AbortController();
     inFlight = controller;
-    set({ target, running: true, result: null, error: null, probes: noProbes, steps: null });
+    set({ target, running: true, result: null, error: null, probes: noProbes, steps: null, rowCounts: null });
     try {
       const result = await backend.analyze(target.sql, target.connectionId, target.database, controller.signal);
       if (controller.signal.aborted) return;
       set({ result, running: false });
+      void get().refreshRowCounts();
     } catch (err) {
       if (controller.signal.aborted) return;
       set({ running: false, error: err instanceof Error ? err.message : String(err) });
@@ -107,11 +154,12 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     inFlight = controller;
     const runId = `debug-${Date.now()}-${++runCounter}`;
     diagnosisRun = runId;
-    set({ target, running: true, result: null, error: null, probes: noProbes, steps: pendingSteps() });
+    set({ target, running: true, result: null, error: null, probes: noProbes, steps: pendingSteps(), rowCounts: null });
     try {
       const result = await backend.diagnose(runId, target.sql, target.connectionId, target.database, plan, controller.signal);
       if (diagnosisRun !== runId) return;
       set({ result, running: false, steps: mergeSteps(get().steps, result.steps ?? []) });
+      void get().refreshRowCounts();
     } catch (err) {
       if (diagnosisRun !== runId) return;
       const stopped = controller.signal.aborted;
@@ -149,7 +197,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     probesInFlight?.abort();
     probesInFlight = null;
     diagnosisRun = "";
-    set({ target: null, running: false, result: null, error: null, probes: noProbes, steps: null });
+    set({ target: null, running: false, result: null, error: null, probes: noProbes, steps: null, rowCounts: null });
   },
 
   runProbes: async (probeIds) => {
@@ -174,6 +222,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         probes: { running: false, results: run.results ?? [], dismissed: run.dismissed ?? [], error: null },
       });
       setRunStep("done", `${(run.results ?? []).length} probe(s) ran; ${(run.dismissed ?? []).length} finding(s) dismissed.`);
+      void get().refreshRowCounts();
     } catch (err) {
       if (get().result?.id !== analysis.id) return;
       set({

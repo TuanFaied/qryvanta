@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TuanFaied/qryvanta/internal/analyzer"
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
 	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
@@ -44,6 +45,12 @@ type analysisRecord struct {
 	probes   []instrumentation.Probe
 	// runs are the probe runs of the analysis, kept for the session (Phase 8 stores them).
 	runs []ProbeRun
+	// partial are the results of the probe run in progress, as each probe finishes.
+	partial []instrumentation.Result
+	// result is the parse of sql, and plans the plans the diagnosis read (linked to result), for
+	// the row-count overlay.
+	result *parser.Result
+	plans  []analyzer.PlanDoc
 }
 
 // analysisStore keeps the most recent analyses.
@@ -127,6 +134,12 @@ type ProbeRun struct {
 // under the read-only session guard. Cancelling ctx cancels them all. Probe failures are part of
 // the results; the error is for a request that cannot run at all.
 func (c *Core) RunProbes(ctx context.Context, analysisID string, probeIDs []string) (ProbeRun, error) {
+	return c.RunProbesNotify(ctx, analysisID, probeIDs, nil)
+}
+
+// RunProbesNotify is RunProbes, calling done (when not nil) with each result as its probe
+// finishes; RowCounts then already counts it. done may be called from several goroutines.
+func (c *Core) RunProbesNotify(ctx context.Context, analysisID string, probeIDs []string, done func(instrumentation.Result)) (ProbeRun, error) {
 	rec := c.analyses.get(analysisID)
 	if rec == nil {
 		return ProbeRun{}, ErrAnalysisNotFound
@@ -176,6 +189,12 @@ func (c *Core) RunProbes(ctx context.Context, analysisID string, probeIDs []stri
 				return
 			}
 			results[i] = c.runProbe(ctx, db, p, limits, policy)
+			c.analyses.mu.Lock()
+			rec.partial = append(rec.partial, results[i])
+			c.analyses.mu.Unlock()
+			if done != nil {
+				done(results[i])
+			}
 		}()
 	}
 	wg.Wait()
@@ -184,6 +203,7 @@ func (c *Core) RunProbes(ctx context.Context, analysisID string, probeIDs []stri
 	run := ProbeRun{Results: results, Findings: findings, Dismissed: dismissed}
 	c.analyses.mu.Lock()
 	rec.runs = append(rec.runs, run)
+	rec.partial = nil
 	c.analyses.mu.Unlock()
 	failed := 0
 	for _, r := range results {

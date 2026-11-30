@@ -85,6 +85,9 @@ type Diagnosis struct {
 	ProbeRun *ProbeRun `json:"probeRun,omitempty"`
 	// PlanMode is the kind of plan the findings used, empty without one.
 	PlanMode executor.PlanMode `json:"planMode,omitempty"`
+
+	// plans are the plans the plan step read, linked to the script, for the row-count overlay.
+	plans []analyzer.PlanDoc
 }
 
 // Diagnose runs the debugging flow over sql: parse and check the policy, the static rules, the
@@ -195,7 +198,7 @@ func (c *Core) Diagnose(ctx context.Context, sql string, opts DiagnoseOptions) (
 	if ctx.Err() != nil {
 		return stop(StepProbes)
 	}
-	rec := &analysisRecord{id: d.ID, target: opts.Target, sql: sql, findings: d.Findings}
+	rec := &analysisRecord{id: d.ID, target: opts.Target, sql: sql, findings: d.Findings, result: res, plans: d.plans}
 	defer func() {
 		c.log.Debug("query diagnosed", "statements", d.Statements, "findings", len(d.Findings), "probes", len(d.Probes))
 	}()
@@ -349,6 +352,7 @@ func (c *Core) diagnosePlan(ctx context.Context, sql string, res *parser.Result,
 	rep.Findings = analyzer.ConfirmWithPlans(&in, rep.Findings)
 	d.Report = rep
 	d.PlanMode = mode
+	d.plans = in.Plans
 	label := "Estimated"
 	if mode == executor.PlanActual {
 		label = "Actual"

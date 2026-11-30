@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Row counts on the query structure (architecture D9):
+  - **What each step shows:** the rows it produced and where the count comes from. Sources, in
+    order of trust:
+    - probe results;
+    - actual plan rows, where an operator maps to the step unambiguously;
+    - estimates from the estimated plan, always marked as such.
+  - **Unavailable:** steps nothing measured read "rows unavailable", never 0.
+  - **Edges** carry the rows flowing along them.
+  - **Joins** show the rows they drop ("−3 dbo.Employees rows") or their fan-out ("×1.50 (up to
+    3 per value)"), linked to the findings they explain.
+  - **Live:** counts update as each approved probe finishes.
+  - **CLI:** `qryvanta-cli diagnose --format json` includes `rowCounts` per step, with its source.
+    The text output lists the steps that were measured.
+
 - The query structure view (architecture D9):
   - **Where:** the analysis panel's "Query structure" section draws each query of the analyzed
     SQL as a graph of its logical steps: sources, joins, WHERE, grouping, HAVING, windows, the

@@ -49,6 +49,15 @@ export function ForgetMetadata(connectionID: string): $CancellablePromise<void> 
 }
 
 /**
+ * RowCounts returns the rows each logical step of an analysis produced, from its probe results
+ * (including those of a run in progress) and its plans, with where each count comes from. Steps
+ * nothing measured are unavailable. The node IDs are those of Structure for the same SQL.
+ */
+export function RowCounts(analysisID: string): $CancellablePromise<$models.RowCounts> {
+    return $Call.ByID(35757706, analysisID);
+}
+
+/**
  * RunProbes runs the probes the user approved, by ID, for an analysis. The SQL comes from the
  * analysis kept on the server, never from the caller. Cancelling the call cancels every probe.
  */

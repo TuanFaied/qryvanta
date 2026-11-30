@@ -15,6 +15,8 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
 	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
+	"github.com/TuanFaied/qryvanta/internal/querygraph"
+	"github.com/TuanFaied/qryvanta/internal/rowcount"
 )
 
 // Exit codes of "diagnose", documented in the usage text.
@@ -115,6 +117,48 @@ type diagnoseResult struct {
 	Dismissed    []instrumentation.Dismissal `json:"dismissed"`
 	Probes       []probeOutput               `json:"probes"`
 	RuleFailures any                         `json:"ruleFailures"`
+	// RowCounts is the row-count overlay: each query statement's logical steps with the rows
+	// they produced (or "unavailable") and where the count comes from.
+	RowCounts []rowCountStatement `json:"rowCounts"`
+}
+
+type rowCountStatement struct {
+	Batch int                `json:"batch"`
+	Line  int                `json:"line"`
+	Kind  string             `json:"kind"`
+	Steps []rowCountStepJSON `json:"steps"`
+}
+
+type rowCountStepJSON struct {
+	Node    string            `json:"node"`
+	Kind    string            `json:"kind"`
+	Label   string            `json:"label"`
+	Out     rowcount.Count    `json:"out"`
+	Changes []rowcount.Change `json:"changes"`
+}
+
+// rowCountsOf joins the structure graph and its overlay into steps in graph order.
+func rowCountsOf(g querygraph.Graph, o rowcount.Overlay) []rowCountStatement {
+	out := []rowCountStatement{}
+	for i, st := range g.Statements {
+		if i >= len(o.Statements) {
+			break
+		}
+		steps := map[string]rowcount.Step{}
+		for _, s := range o.Statements[i].Steps {
+			steps[s.Node] = s
+		}
+		rs := rowCountStatement{Batch: st.Batch + 1, Line: st.Span.Line, Kind: st.Kind, Steps: []rowCountStepJSON{}}
+		for _, n := range st.Nodes {
+			s := steps[n.ID]
+			if s.Changes == nil {
+				s.Changes = []rowcount.Change{}
+			}
+			rs.Steps = append(rs.Steps, rowCountStepJSON{Node: n.ID, Kind: n.Kind, Label: n.Label, Out: s.Out, Changes: s.Changes})
+		}
+		out = append(out, rs)
+	}
+	return out
 }
 
 type probeOutput struct {
@@ -204,6 +248,12 @@ func cmdDiagnose(ctx context.Context, args []string, opts app.Options, stdout, s
 		res.Dismissed = d.ProbeRun.Dismissed
 		for _, r := range d.ProbeRun.Results {
 			results[r.ProbeID] = r
+		}
+	}
+	res.RowCounts = []rowCountStatement{}
+	if d.ID != "" {
+		if g, overlay, err := core.RowCounts(d.ID); err == nil {
+			res.RowCounts = rowCountsOf(g, overlay)
 		}
 	}
 	res.Probes = []probeOutput{}
@@ -334,4 +384,42 @@ func writeDiagnosis(w io.Writer, r diagnoseResult) {
 			fmt.Fprintf(w, "  - %s: %s\n", u.Name, u.Reason)
 		}
 	}
+	writeRowCounts(w, r.RowCounts)
+}
+
+// writeRowCounts lists the steps that have a count or a change; the rest are unavailable.
+func writeRowCounts(w io.Writer, statements []rowCountStatement) {
+	for _, st := range statements {
+		var lines []string
+		unavailable := 0
+		for _, s := range st.Steps {
+			if !s.Out.Available() && len(s.Changes) == 0 {
+				unavailable++
+				continue
+			}
+			rows := "unavailable"
+			if s.Out.Available() {
+				rows = fmt.Sprintf("%s rows (%s)", formatRows(*s.Out.Rows), s.Out.Source)
+			}
+			line := fmt.Sprintf("  %-28s %s", s.Label, rows)
+			for _, c := range s.Changes {
+				line += fmt.Sprintf("; %s (%s)", c.Label, c.Source)
+			}
+			lines = append(lines, line)
+		}
+		if len(lines) == 0 {
+			continue
+		}
+		fmt.Fprintf(w, "\nRow counts, %s at line %d (logical steps; %d unavailable):\n", strings.ToUpper(st.Kind), st.Line, unavailable)
+		for _, l := range lines {
+			fmt.Fprintln(w, l)
+		}
+	}
+}
+
+func formatRows(v float64) string {
+	if v == float64(int64(v)) {
+		return fmt.Sprintf("%d", int64(v))
+	}
+	return fmt.Sprintf("%.1f", v)
 }

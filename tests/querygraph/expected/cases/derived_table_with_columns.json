@@ -34,7 +34,11 @@
             "line": 3,
             "column": 43
           },
-          "parent": "n1"
+          "parent": "n1",
+          "object": {
+            "schema": "dbo",
+            "name": "Payments"
+          }
         },
         {
           "id": "n3",

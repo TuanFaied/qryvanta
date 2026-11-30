@@ -21,7 +21,12 @@
             "length": 18,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Employees"
+          },
+          "alias": "e"
         },
         {
           "id": "n2",
@@ -32,7 +37,12 @@
             "length": 20,
             "line": 4,
             "column": 11
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Departments"
+          },
+          "alias": "d"
         },
         {
           "id": "n3",

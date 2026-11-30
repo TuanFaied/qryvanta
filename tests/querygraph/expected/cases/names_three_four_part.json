@@ -21,7 +21,13 @@
             "length": 18,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "database": "Sales",
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n2",
@@ -32,7 +38,14 @@
             "length": 30,
             "line": 4,
             "column": 6
-          }
+          },
+          "object": {
+            "server": "LinkedSrv",
+            "database": "Archive",
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "a"
         },
         {
           "id": "n3",

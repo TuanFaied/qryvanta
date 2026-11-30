@@ -21,7 +21,12 @@
             "length": 20,
             "line": 4,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "OrderItems"
+          },
+          "alias": "oi"
         },
         {
           "id": "n2",

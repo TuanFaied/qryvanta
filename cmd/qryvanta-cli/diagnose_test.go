@@ -10,6 +10,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/app"
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
+	"github.com/TuanFaied/qryvanta/internal/rowcount"
 )
 
 func diagnoseCmd(t *testing.T, ctx context.Context, opts app.Options, args ...string) (stdout, stderr string, code int) {
@@ -182,5 +183,27 @@ func TestWriteDiagnosisText(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output does not contain %q:\n%s", want, out.String())
 		}
+	}
+}
+
+func TestWriteRowCounts(t *testing.T) {
+	nine := 9.0
+	three := 3.0
+	var out bytes.Buffer
+	writeRowCounts(&out, []rowCountStatement{{Batch: 1, Line: 4, Kind: "select", Steps: []rowCountStepJSON{
+		{Node: "n1", Kind: "table", Label: "dbo.Departments AS d", Out: rowcount.Count{Detail: "Unavailable"}},
+		{Node: "n2", Kind: "join", Label: "INNER JOIN", Out: rowcount.Count{Rows: &nine, Source: rowcount.SourceActual},
+			Changes: []rowcount.Change{{Kind: rowcount.ChangeDropped, Label: "−3 dbo.Employees rows", Rows: &three, Source: rowcount.SourceProbe}}},
+	}}})
+	for _, want := range []string{"Row counts, SELECT at line 4 (logical steps; 1 unavailable):",
+		"INNER JOIN", "9 rows (actual); −3 dbo.Employees rows (probe)"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output does not contain %q:\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	writeRowCounts(&out, []rowCountStatement{{Kind: "select", Steps: []rowCountStepJSON{{Out: rowcount.Count{}}}}})
+	if out.Len() != 0 {
+		t.Errorf("a statement with nothing measured printed %q", out.String())
 	}
 }

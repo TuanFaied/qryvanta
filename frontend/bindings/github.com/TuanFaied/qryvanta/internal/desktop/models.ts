@@ -33,6 +33,9 @@ import * as plan$0 from "../plan/models.js";
 import * as querygraph$0 from "../querygraph/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as rowcount$0 from "../rowcount/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as schema$0 from "../schema/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -167,10 +170,6 @@ export interface DatabasesResult {
     "error": MetadataError | null;
 }
 
-/**
- * DiagnosisEvent is one step status of a diagnosis ("Execute with debugging"). The frontend drops
- * events whose RunID is not the diagnosis it shows.
- */
 export interface DiagnosisEvent {
     "runId": string;
     "step": app$0.Step;
@@ -367,6 +366,14 @@ export interface PlanInfo {
 }
 
 /**
+ * ProbeEvent names the analysis and the probe that just finished.
+ */
+export interface ProbeEvent {
+    "analysisId": string;
+    "probeId": string;
+}
+
+/**
  * ProbeRun is the result of running approved probes.
  */
 export interface ProbeRun {
@@ -395,6 +402,17 @@ export interface QueryStructure {
      */
     "syntaxErrors": number;
     "graph": querygraph$0.Graph;
+}
+
+/**
+ * RowCounts is the row-count overlay of an analysis for the Structure view.
+ */
+export interface RowCounts {
+    /**
+     * Error is set when the analysis is no longer kept; analyze again.
+     */
+    "error": string;
+    "overlay": rowcount$0.Overlay;
 }
 
 /**

@@ -46,7 +46,12 @@
             "line": 4,
             "column": 10
           },
-          "parent": "n1"
+          "parent": "n1",
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n4",
@@ -58,7 +63,12 @@
             "line": 5,
             "column": 10
           },
-          "parent": "n1"
+          "parent": "n1",
+          "object": {
+            "schema": "dbo",
+            "name": "Payments"
+          },
+          "alias": "p"
         },
         {
           "id": "n5",
@@ -110,7 +120,12 @@
             "line": 9,
             "column": 10
           },
-          "parent": "n2"
+          "parent": "n2",
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n9",
@@ -122,7 +137,12 @@
             "line": 10,
             "column": 10
           },
-          "parent": "n2"
+          "parent": "n2",
+          "object": {
+            "schema": "dbo",
+            "name": "OrderItems"
+          },
+          "alias": "oi"
         },
         {
           "id": "n10",
@@ -173,7 +193,12 @@
             "length": 18,
             "line": 14,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Customers"
+          },
+          "alias": "c"
         },
         {
           "id": "n14",
