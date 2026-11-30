@@ -80,6 +80,17 @@ export interface ScopeSource {
 }
 
 /**
+ * Span locates a node in the script. Offset and Length are UTF-16 code units; Line and Column
+ * are 1-based.
+ */
+export interface Span {
+    "offset": number;
+    "length": number;
+    "line": number;
+    "column": number;
+}
+
+/**
  * Status describes the parser for the UI and logs.
  */
 export interface Status {

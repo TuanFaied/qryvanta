@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 67,
+        "length": 122,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Customers",
+          "span": {
+            "offset": 84,
+            "length": 13,
+            "line": 2,
+            "column": 18
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "Name",
+          "span": {
+            "offset": 74,
+            "length": 4,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "table",
+          "label": "dbo.Suppliers",
+          "span": {
+            "offset": 121,
+            "length": 13,
+            "line": 4,
+            "column": 18
+          }
+        },
+        {
+          "id": "n4",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "Name",
+          "span": {
+            "offset": 111,
+            "length": 4,
+            "line": 4,
+            "column": 8
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "setOp",
+          "label": "UNION",
+          "span": {
+            "offset": 67,
+            "length": 67,
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "id": "n6",
+          "kind": "table",
+          "label": "dbo.Partners",
+          "span": {
+            "offset": 162,
+            "length": 12,
+            "line": 6,
+            "column": 18
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "Name",
+          "span": {
+            "offset": 152,
+            "length": 4,
+            "line": 6,
+            "column": 8
+          }
+        },
+        {
+          "id": "n8",
+          "kind": "setOp",
+          "label": "UNION ALL",
+          "span": {
+            "offset": 67,
+            "length": 121,
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "id": "n9",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "Name",
+          "span": {
+            "offset": 184,
+            "length": 4,
+            "line": 7,
+            "column": 10
+          }
+        },
+        {
+          "id": "n10",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 67,
+            "length": 122,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n7",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n9",
+          "kind": "rows"
+        },
+        {
+          "from": "n9",
+          "to": "n10",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

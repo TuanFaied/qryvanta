@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 176,
+        "length": 223,
+        "line": 4,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 256,
+            "length": 15,
+            "line": 5,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.OrderItems AS oi",
+          "span": {
+            "offset": 277,
+            "length": 20,
+            "line": 6,
+            "column": 6
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON oi.OrderID = o.OrderID",
+          "span": {
+            "offset": 277,
+            "length": 46,
+            "line": 6,
+            "column": 6
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n4",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o.CustomerID IS NOT NULL",
+          "span": {
+            "offset": 330,
+            "length": 24,
+            "line": 7,
+            "column": 7
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "groupBy",
+          "label": "GROUP BY",
+          "detail": "o.CustomerID",
+          "span": {
+            "offset": 364,
+            "length": 12,
+            "line": 8,
+            "column": 10
+          }
+        },
+        {
+          "id": "n6",
+          "kind": "select",
+          "label": "SELECT 3 columns",
+          "detail": "o.CustomerID, COUNT(o.OrderID) AS Orders, SUM(oi.Quantity) AS Units",
+          "span": {
+            "offset": 183,
+            "length": 67,
+            "line": 4,
+            "column": 8
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "o.CustomerID",
+          "span": {
+            "offset": 386,
+            "length": 12,
+            "line": 9,
+            "column": 10
+          }
+        },
+        {
+          "id": "n8",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 176,
+            "length": 223,
+            "line": 4,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n7",
+          "to": "n8",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

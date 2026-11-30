@@ -33,6 +33,7 @@ import type {
   PlanGraph,
   PlanInfo,
   ProbeRun,
+  QueryStructure,
   ExecutionEvent,
   SyntaxCheck,
   FileDocument,
@@ -68,6 +69,13 @@ export type { Dismissal, Probe, ProbeParam, ProbeResult, ProbeRun };
 export type { DiagnosisEvent, StepEvent };
 export type { PlanInfo };
 export type { NodeGap, PlanGraph };
+export type { QueryStructure };
+export type {
+  Edge as StructureEdge,
+  Graph as StructureGraph,
+  Node as StructureNode,
+  Statement as StructureStatement,
+} from "../../bindings/github.com/TuanFaied/qryvanta/internal/querygraph/models";
 export type {
   Clause as PlanClause,
   Column as PlanColumn,
@@ -285,6 +293,14 @@ export const backend = {
    * A plan of a recent run as an operator graph, linked to the run's SQL where unambiguous.
    * error is set when it cannot be shown (no longer kept, unsupported version).
    */
+  /** The logical structure (clause order) of the queries in sql, for the Structure view. */
+  queryStructure: (sql: string, signal?: AbortSignal): Promise<QueryStructure> =>
+    call("Show the query structure", async () => {
+      const res = await withSignal(AnalysisService.Structure(sql), signal);
+      const statements = (res.graph.statements ?? []).map((st) => ({ ...st, nodes: st.nodes ?? [], edges: st.edges ?? [] }));
+      return { ...res, graph: { ...res.graph, statements } };
+    }),
+
   planGraph: (runId: string, index: number): Promise<PlanGraph> =>
     call("Show the plan", async () => {
       const res = await QueryService.PlanGraph(runId, index);

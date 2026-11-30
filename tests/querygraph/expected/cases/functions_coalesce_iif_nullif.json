@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 92,
+        "length": 176,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Customers",
+          "span": {
+            "offset": 254,
+            "length": 13,
+            "line": 4,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "select",
+          "label": "SELECT 6 columns",
+          "detail": "COALESCE(Email, Phone, 'n/a'), ISNULL(Email, ''), NULLIF(Qty, 0), IIF(Qty > 0, 'in stock', 'out'), dbo.fn_Score(CustomerID), CURRENT_TIMESTAMP",
+          "span": {
+            "offset": 99,
+            "length": 149,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 92,
+            "length": 176,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

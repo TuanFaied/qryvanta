@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The query structure view (architecture D9):
+  - **Where:** the analysis panel's "Query structure" section draws each query of the analyzed
+    SQL as a graph of its logical steps: sources, joins, WHERE, grouping, HAVING, windows, the
+    select list, DISTINCT, ORDER BY, TOP and the output.
+  - **Logical order:** steps follow clause order (how SQL defines the result), not the order the
+    server runs operators in. The view says so.
+  - **Subgraphs:** CTEs, derived tables and subqueries can be collapsed. Correlated subqueries are
+    marked.
+  - **Unsupported constructs** appear as opaque steps with their text, never dropped.
+  - **Editor sync:** selecting a step selects its clause in the editor, and moving the cursor
+    selects the step.
+  - **Findings** are badged on the steps they refer to.
+  - **Backend:** `internal/querygraph` builds the graph from the QueryModel.
+    `tests/querygraph` pins its JSON for every sample query and parser case.
+
 - Plan-based findings (architecture D6):
   - **New rules:**
     - `QRY-PLAN-001`: estimated and actual rows far apart (10× and at least 100 rows), reported

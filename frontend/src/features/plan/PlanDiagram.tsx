@@ -93,7 +93,7 @@ const OperatorNode = memo(function OperatorNode({ id, data }: NodeProps<Node<Ope
 const nodeTypes = { operator: OperatorNode };
 
 /** React Flow follows the app's theme (the "dark" class on the root element). */
-function useColorMode(): "dark" | "light" {
+export function useColorMode(): "dark" | "light" {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   useEffect(() => {
     const mo = new MutationObserver(() => setDark(document.documentElement.classList.contains("dark")));
@@ -104,7 +104,7 @@ function useColorMode(): "dark" | "light" {
 }
 
 /** Fits the plan when the statement or direction changes and when the panel is resized. */
-function FitView({ layoutKey, container }: { layoutKey: string; container: React.RefObject<HTMLDivElement | null> }) {
+export function FitView({ layoutKey, container }: { layoutKey: string; container: React.RefObject<HTMLDivElement | null> }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
     const id = requestAnimationFrame(() => void fitView({ padding: 0.15 }));

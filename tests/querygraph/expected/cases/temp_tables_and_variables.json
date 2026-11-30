@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 104,
+        "length": 80,
+        "line": 3,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "#work AS w",
+          "span": {
+            "offset": 118,
+            "length": 7,
+            "line": 3,
+            "column": 15
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "##shared AS s",
+          "span": {
+            "offset": 131,
+            "length": 10,
+            "line": 3,
+            "column": 28
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON s.id = w.id",
+          "span": {
+            "offset": 131,
+            "length": 25,
+            "line": 3,
+            "column": 28
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n4",
+          "kind": "variable",
+          "label": "@ids AS i",
+          "span": {
+            "offset": 162,
+            "length": 6,
+            "line": 3,
+            "column": 59
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "join",
+          "label": "INNER JOIN",
+          "detail": "ON i.id = w.id",
+          "span": {
+            "offset": 162,
+            "length": 21,
+            "line": 3,
+            "column": 59
+          },
+          "joinType": "inner"
+        },
+        {
+          "id": "n6",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "*",
+          "span": {
+            "offset": 111,
+            "length": 1,
+            "line": 3,
+            "column": 8
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 104,
+            "length": 80,
+            "line": 3,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

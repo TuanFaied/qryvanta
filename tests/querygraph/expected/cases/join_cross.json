@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 34,
+        "length": 64,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Digits AS d",
+          "span": {
+            "offset": 55,
+            "length": 15,
+            "line": 2,
+            "column": 22
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "dbo.Months AS m",
+          "span": {
+            "offset": 82,
+            "length": 15,
+            "line": 2,
+            "column": 49
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "CROSS JOIN",
+          "span": {
+            "offset": 82,
+            "length": 15,
+            "line": 2,
+            "column": 49
+          },
+          "joinType": "cross"
+        },
+        {
+          "id": "n4",
+          "kind": "select",
+          "label": "SELECT 2 columns",
+          "detail": "d.n, m.n",
+          "span": {
+            "offset": 41,
+            "length": 8,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 34,
+            "length": 64,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

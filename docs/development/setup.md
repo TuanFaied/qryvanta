@@ -176,6 +176,18 @@ A failure names the case and the JSON path of the first difference, for example
 go test -tags parser ./tests/parser/ -update
 ```
 
+### Query structure golden tests
+
+`tests/querygraph` pins the query structure graph (`internal/querygraph`) of every sample query
+and every parser case, in `expected/samples/` and `expected/cases/`. It builds the graphs from the
+parser suite's expected `.json`, so it runs with plain `go test` and needs no sidecar. After a
+parser golden update, or an intended change to the graph, rewrite the expected files and review
+the diff:
+
+```bash
+go test ./tests/querygraph/ -update
+```
+
 ## Fixture database (Docker)
 
 `docker-compose.yml` runs SQL Server 2022 Developer edition on `127.0.0.1:14333` and loads

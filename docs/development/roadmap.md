@@ -92,9 +92,11 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   predicates (`QRY-PLAN-001`–`004`). Plans confirm `QRY-JOIN-001`, `QRY-JOIN-004` and, with actual
   rows, `QRY-JOIN-003`. Execute with debugging and `qryvanta-cli diagnose --plan` (#75)
 
-## Phase 7: Debugging visualization and comparison ⬜
+## Phase 7: Debugging visualization and comparison 🚧
 
-- Query structure graph (sources → joins → filters → aggregation → output)
+- ✅ Query structure graph (sources → joins → filters → aggregation → output) in logical clause
+  order, with collapsible CTE and subquery subgraphs, two-way editor selection and finding badges
+  (#76)
 - Row-count overlay from actual plans and probes, marked "unavailable" where not measurable
 - Result comparison: key-based, selected columns, or full row (multiset). Added, removed,
   changed, and duplicate-count differences, with correct handling of NULLs and types

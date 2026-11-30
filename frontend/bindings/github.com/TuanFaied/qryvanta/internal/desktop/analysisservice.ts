@@ -55,3 +55,11 @@ export function ForgetMetadata(connectionID: string): $CancellablePromise<void> 
 export function RunProbes(analysisID: string, probeIDs: string[] | null): $CancellablePromise<$models.ProbeRun> {
     return $Call.ByID(1670960844, analysisID, probeIDs);
 }
+
+/**
+ * Structure parses sql and returns the logical structure of its queries (clause order, not
+ * operator order). Spans are UTF-16 offsets into sql, like findings'.
+ */
+export function Structure(sql: string): $CancellablePromise<$models.QueryStructure> {
+    return $Call.ByID(2783201467, sql);
+}

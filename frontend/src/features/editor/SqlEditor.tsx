@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { Diagnostic, Formatting } from "@/services/backend";
 import type { ResolvedTheme } from "@/features/theme/theme";
+import { useCursorStore } from "@/stores/cursor-store";
 import { formatSql } from "./format";
 import { registerSqlCompletion } from "./completion/provider";
 import { monaco, SQL_LANGUAGE } from "./monaco";
@@ -191,9 +192,19 @@ export default function SqlEditor(props: SqlEditorProps) {
       latest.current.onChange(id, text);
     });
 
+    // The Structure view follows the cursor (the start of the selection, so revealing a clause
+    // reports where it starts).
+    const cursorSub = editor.onDidChangeCursorSelection((e) => {
+      const id = currentTab.current;
+      const model = editor.getModel();
+      if (!id || !model) return;
+      useCursorStore.getState().set(id, model.getOffsetAt(e.selection.getStartPosition()));
+    });
+
     const models = modelsRef.current;
     return () => {
       sub.dispose();
+      cursorSub.dispose();
       editor.dispose();
       for (const entry of models.values()) entry.model.dispose();
       models.clear();

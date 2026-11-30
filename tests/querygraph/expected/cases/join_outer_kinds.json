@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 54,
+        "length": 104,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "a",
+          "span": {
+            "offset": 68,
+            "length": 1,
+            "line": 3,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "table",
+          "label": "b",
+          "span": {
+            "offset": 80,
+            "length": 1,
+            "line": 4,
+            "column": 11
+          }
+        },
+        {
+          "id": "n3",
+          "kind": "join",
+          "label": "LEFT JOIN",
+          "detail": "ON b.id = a.id",
+          "span": {
+            "offset": 80,
+            "length": 16,
+            "line": 4,
+            "column": 11
+          },
+          "joinType": "left"
+        },
+        {
+          "id": "n4",
+          "kind": "table",
+          "label": "c",
+          "span": {
+            "offset": 114,
+            "length": 1,
+            "line": 5,
+            "column": 18
+          }
+        },
+        {
+          "id": "n5",
+          "kind": "join",
+          "label": "RIGHT JOIN",
+          "detail": "ON c.id = b.id",
+          "span": {
+            "offset": 114,
+            "length": 16,
+            "line": 5,
+            "column": 18
+          },
+          "joinType": "right"
+        },
+        {
+          "id": "n6",
+          "kind": "table",
+          "label": "d",
+          "span": {
+            "offset": 141,
+            "length": 1,
+            "line": 6,
+            "column": 11
+          }
+        },
+        {
+          "id": "n7",
+          "kind": "join",
+          "label": "FULL JOIN",
+          "detail": "ON d.id = c.id",
+          "span": {
+            "offset": 141,
+            "length": 16,
+            "line": 6,
+            "column": 11
+          },
+          "joinType": "full"
+        },
+        {
+          "id": "n8",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "*",
+          "span": {
+            "offset": 61,
+            "length": 1,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n9",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 54,
+            "length": 104,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n7",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n9",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

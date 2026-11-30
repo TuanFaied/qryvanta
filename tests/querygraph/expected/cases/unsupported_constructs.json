@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 85,
+        "length": 81,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "opaque",
+          "label": "Not described: source",
+          "detail": "OPENJSON(@json) WITH (a int '$.a') AS j",
+          "span": {
+            "offset": 101,
+            "length": 39,
+            "line": 3,
+            "column": 6
+          },
+          "unsupported": "OpenJsonTableReference"
+        },
+        {
+          "id": "n2",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "CONTAINS(j.a, 'x')",
+          "span": {
+            "offset": 147,
+            "length": 18,
+            "line": 4,
+            "column": 7
+          },
+          "unsupported": "FullTextPredicate"
+        },
+        {
+          "id": "n3",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "j.a",
+          "span": {
+            "offset": 92,
+            "length": 3,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n4",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 85,
+            "length": 81,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "kind": "rows"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

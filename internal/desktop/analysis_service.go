@@ -3,6 +3,7 @@ package desktop
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
 	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
+	"github.com/TuanFaied/qryvanta/internal/parser"
+	"github.com/TuanFaied/qryvanta/internal/querygraph"
 )
 
 // EventDiagnosis carries the step statuses of a running diagnosis to the frontend.
@@ -105,6 +108,29 @@ func (s *AnalysisService) Analyze(ctx context.Context, sql, connectionID, databa
 		Probes:       a.Probes,
 		Steps:        []app.StepEvent{},
 	}
+}
+
+// QueryStructure is the logical structure of a script for the analysis panel's Structure view.
+type QueryStructure struct {
+	// Available is false when the parser cannot run; Reason says why.
+	Available bool   `json:"available"`
+	Reason    string `json:"reason"`
+	// SyntaxErrors is the number of syntax errors; the batches that have them have no graph.
+	SyntaxErrors int              `json:"syntaxErrors"`
+	Graph        querygraph.Graph `json:"graph"`
+}
+
+// Structure parses sql and returns the logical structure of its queries (clause order, not
+// operator order). Spans are UTF-16 offsets into sql, like findings'.
+func (s *AnalysisService) Structure(ctx context.Context, sql string) QueryStructure {
+	if strings.TrimSpace(sql) == "" {
+		return QueryStructure{Available: true, Graph: querygraph.Build(sql, nil)}
+	}
+	res, err := s.core.Parser().Parse(ctx, sql, parser.Options{Model: true})
+	if err != nil {
+		return QueryStructure{Reason: err.Error(), Graph: querygraph.Build(sql, nil)}
+	}
+	return QueryStructure{Available: true, SyntaxErrors: len(res.Diagnostics), Graph: querygraph.Build(sql, res)}
 }
 
 // Diagnose runs the debugging flow ("Execute with debugging"): parse and policy, static rules,

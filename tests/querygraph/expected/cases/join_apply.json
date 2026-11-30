@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "order": "logical",
+  "statements": [
+    {
+      "batch": 0,
+      "kind": "select",
+      "span": {
+        "offset": 91,
+        "length": 226,
+        "line": 2,
+        "column": 1
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "table",
+          "label": "dbo.Customers AS c",
+          "span": {
+            "offset": 133,
+            "length": 15,
+            "line": 3,
+            "column": 6
+          }
+        },
+        {
+          "id": "n2",
+          "kind": "subgraph",
+          "label": "last (derived table)",
+          "span": {
+            "offset": 161,
+            "length": 112,
+            "line": 4,
+            "column": 13
+          },
+          "subKind": "derived",
+          "correlated": true
+        },
+        {
+          "id": "n3",
+          "kind": "table",
+          "label": "dbo.Orders AS o",
+          "span": {
+            "offset": 192,
+            "length": 12,
+            "line": 4,
+            "column": 44
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n4",
+          "kind": "filter",
+          "label": "WHERE",
+          "detail": "o.CustomerID = c.CustomerID",
+          "span": {
+            "offset": 211,
+            "length": 27,
+            "line": 4,
+            "column": 63
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n5",
+          "kind": "select",
+          "label": "SELECT 1 column",
+          "detail": "o.OrderID",
+          "span": {
+            "offset": 177,
+            "length": 9,
+            "line": 4,
+            "column": 29
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n6",
+          "kind": "orderBy",
+          "label": "ORDER BY",
+          "detail": "o.OrderDate",
+          "span": {
+            "offset": 248,
+            "length": 11,
+            "line": 4,
+            "column": 100
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n7",
+          "kind": "top",
+          "label": "TOP (1)",
+          "span": {
+            "offset": 174,
+            "length": 1,
+            "line": 4,
+            "column": 26
+          },
+          "parent": "n2"
+        },
+        {
+          "id": "n8",
+          "kind": "join",
+          "label": "CROSS APPLY",
+          "span": {
+            "offset": 161,
+            "length": 112,
+            "line": 4,
+            "column": 13
+          },
+          "joinType": "crossApply"
+        },
+        {
+          "id": "n9",
+          "kind": "function",
+          "label": "STRING_SPLIT(…) AS s",
+          "detail": "STRING_SPLIT(c.Tags, ',') AS s",
+          "span": {
+            "offset": 286,
+            "length": 30,
+            "line": 5,
+            "column": 13
+          }
+        },
+        {
+          "id": "n10",
+          "kind": "join",
+          "label": "OUTER APPLY",
+          "span": {
+            "offset": 286,
+            "length": 30,
+            "line": 5,
+            "column": 13
+          },
+          "joinType": "outerApply"
+        },
+        {
+          "id": "n11",
+          "kind": "select",
+          "label": "SELECT 3 columns",
+          "detail": "c.Name, last.OrderID, s.value",
+          "span": {
+            "offset": 98,
+            "length": 29,
+            "line": 2,
+            "column": 8
+          }
+        },
+        {
+          "id": "n12",
+          "kind": "output",
+          "label": "Result",
+          "span": {
+            "offset": 91,
+            "length": 226,
+            "line": 2,
+            "column": 1
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "n3",
+          "to": "n4",
+          "kind": "rows"
+        },
+        {
+          "from": "n4",
+          "to": "n5",
+          "kind": "rows"
+        },
+        {
+          "from": "n5",
+          "to": "n6",
+          "kind": "rows"
+        },
+        {
+          "from": "n6",
+          "to": "n7",
+          "kind": "rows"
+        },
+        {
+          "from": "n1",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n2",
+          "to": "n8",
+          "kind": "rows"
+        },
+        {
+          "from": "n8",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n9",
+          "to": "n10",
+          "kind": "rows"
+        },
+        {
+          "from": "n10",
+          "to": "n11",
+          "kind": "rows"
+        },
+        {
+          "from": "n11",
+          "to": "n12",
+          "kind": "rows"
+        }
+      ]
+    }
+  ]
+}

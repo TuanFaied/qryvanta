@@ -118,3 +118,26 @@ func TestDiagnoseParserUnavailable(t *testing.T) {
 		t.Fatalf("analysis = %+v", a)
 	}
 }
+
+func TestAnalysisServiceStructure(t *testing.T) {
+	s := testAnalysisService(t, parsertest.Fake{Statements: func(sql string) []parser.Statement {
+		return []parser.Statement{{Kind: parser.StmtSelect, Span: parser.Span{Length: len(sql)}, Query: &parser.Query{
+			Kind: parser.QuerySelect, Span: parser.Span{Length: len(sql)},
+			From: &parser.Source{Kind: parser.SourceTable, Name: &parser.ObjectName{Schema: "dbo", Name: "T"}, Span: parser.Span{Offset: 14, Length: 5}},
+		}}}
+	}})
+	st := s.Structure(context.Background(), "SELECT * FROM dbo.T")
+	if !st.Available || st.Graph.Order != "logical" || len(st.Graph.Statements) != 1 {
+		t.Fatalf("structure = %+v", st)
+	}
+	if n := st.Graph.Statements[0].Nodes; len(n) != 2 || n[0].Label != "dbo.T" || n[1].Kind != "output" {
+		t.Fatalf("nodes = %+v", n)
+	}
+	if st := s.Structure(context.Background(), " \t\n"); !st.Available || len(st.Graph.Statements) != 0 {
+		t.Fatalf("empty SQL: %+v", st)
+	}
+	s = testAnalysisService(t, parsertest.Fake{Err: fmt.Errorf("%w: sidecar not found", parser.ErrUnavailable)})
+	if st := s.Structure(context.Background(), "SELECT 1"); st.Available || !strings.Contains(st.Reason, "sidecar not found") || st.Graph.Statements == nil {
+		t.Fatalf("structure = %+v", st)
+	}
+}

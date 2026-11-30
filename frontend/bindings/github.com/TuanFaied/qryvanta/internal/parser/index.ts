@@ -6,5 +6,6 @@ export type {
     ObjectName,
     Scope,
     ScopeSource,
+    Span,
     Status
 } from "./models.js";

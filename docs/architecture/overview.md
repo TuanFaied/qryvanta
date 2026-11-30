@@ -740,10 +740,41 @@ Third-party components get their own logger through `logging.Logger.ForComponent
 ### D9. Frontend
 
 React 19, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, and Zustand for UI state.
-Monaco (Phase 3), TanStack Table (Phase 3), React Flow (`@xyflow/react`, the plan view since #74; every plan number labelled estimated or actual, missing values "unavailable"), and Recharts where
+Monaco (Phase 3), TanStack Table (Phase 3), React Flow (`@xyflow/react`, the plan view since #74 and the Structure view since #76; every plan number labelled estimated or actual, missing values "unavailable"), and Recharts where
 useful. The dark theme is the default, with a light theme available. All backend calls go
 through generated bindings wrapped in `frontend/src/services`, so components never import
 bindings directly.
+
+**The Structure view (#76).** The analysis panel's "Query structure" section draws each query
+statement of the analyzed SQL as a graph of its logical steps.
+
+- **Logical order, not operator order.** The graph follows how SQL defines the result: FROM and
+  its joins, WHERE, GROUP BY (or an aggregate over the whole input), HAVING, window functions,
+  the select list, DISTINCT, ORDER BY, then TOP or OFFSET … FETCH, and the output. It is not the
+  order the server runs operators in; that is the execution plan (D6). The view says so.
+- **The graph** (`internal/querygraph`, a core package) is built from the QueryModel (D2) by
+  `querygraph.Build` and served by `AnalysisService.Structure`.
+  - **Nodes:** sources (tables or views, CTE references, functions, table variables, VALUES), one
+    node per join (type and ON), filters, grouping, windows, the select list, DISTINCT, ORDER BY,
+    TOP, set operations, and the output (result, INTO, INSERT, UPDATE, DELETE, MERGE target).
+  - **Spans:** every node keeps the span of its clause.
+  - **Subgraphs:** CTEs, derived tables and subqueries are subgraphs. A subquery feeds the clause
+    that uses it (a dashed edge). A subquery, or an APPLY's derived table, is marked *correlated*
+    when it refers to an outer query's source by its qualifier.
+  - **Opaque nodes:** constructs the model does not describe (its `unsupported` nodes, MERGE's
+    USING and WHEN clauses, the rows of INSERT … VALUES) appear with their text and are never
+    dropped.
+- **Layout:** React Flow, styled like the plan view, top to bottom to suit the narrow panel.
+  Each subgraph is a box around its steps and can be collapsed to one node.
+- **Editor sync:** selecting a step selects its clause in the editor, and moving the cursor in
+  the analyzed text selects the smallest step around it, switching statements if needed. When
+  the text has changed since the analysis, steps stop selecting clauses.
+- **Finding badges:** a finding is badged on the step that covers its span most closely, and on
+  the steps its query evidence and correction point at. For example, a LEFT JOIN cancelled by
+  WHERE shows on the filter, the join and its optional side. A collapsed box carries the badges
+  of its steps.
+- **Golden tests:** `tests/querygraph` pins the graph JSON of every sample query and every
+  parser case. They are built from the parser's golden output, so no sidecar is needed.
 
 ### D9a. Webview hardening (Content-Security-Policy)
 
