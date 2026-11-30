@@ -1,8 +1,28 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { backend, type HistoryStatus } from "@/services/backend";
+import { useHistoryStore } from "@/stores/history-store";
 import { testConfig, testInfo } from "@/test/fixtures";
 import { SettingsDialog } from "./SettingsDialog";
+
+const historyStatus = (extra: Partial<HistoryStatus> = {}): HistoryStatus => ({
+  enabled: true,
+  available: true,
+  path: "C:\\Users\\me\\AppData\\Roaming\\Qryvanta\\history.db",
+  reason: "",
+  canMoveAside: false,
+  sessions: 12,
+  runs: 40,
+  ...extra,
+});
+
+// The History section reads the history status; there is no backend in tests.
+beforeEach(() => {
+  useHistoryStore.setState({ status: null, message: null, busy: false });
+  vi.spyOn(backend, "historyStatus").mockResolvedValue(historyStatus());
+});
+afterEach(() => vi.restoreAllMocks());
 
 function setup(onSave = vi.fn()) {
   const onOpenChange = vi.fn();
@@ -91,5 +111,51 @@ describe("SettingsDialog", () => {
     await user.click(screen.getByLabelText("Read-only mode"));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Read-only mode")).toBeChecked();
+  });
+
+  it("shows the history file, and clears history after a confirmation", async () => {
+    const clear = vi.spyOn(backend, "clearHistory").mockResolvedValue({ error: "", movedTo: "", status: historyStatus({ sessions: 0, runs: 0 }) });
+    const { user } = setup();
+    expect(await screen.findByText("12 sessions, 40 runs.")).toBeInTheDocument();
+    expect(screen.getByLabelText("History file")).toHaveTextContent("history.db");
+    await user.click(screen.getByRole("button", { name: "Clear history…" }));
+    expect(screen.getByText(/permanently deletes 12 sessions and 40 runs/)).toBeInTheDocument();
+    expect(clear).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Clear history" }));
+    await waitFor(() => expect(clear).toHaveBeenCalled());
+    expect(await screen.findByText("0 sessions, 0 runs.")).toBeInTheDocument();
+  });
+
+  it("explains a damaged history file and moves it aside on request", async () => {
+    vi.spyOn(backend, "historyStatus").mockResolvedValue(
+      historyStatus({ available: false, canMoveAside: true, reason: "The history file is damaged.", sessions: 0, runs: 0 }),
+    );
+    const move = vi.spyOn(backend, "moveHistoryAside").mockResolvedValue({
+      error: "",
+      movedTo: "history.db.broken-20261201T093000",
+      status: historyStatus({ sessions: 0, runs: 0 }),
+    });
+    const { user } = setup();
+    expect(await screen.findByRole("alert")).toHaveTextContent("History is off: The history file is damaged.");
+    expect(screen.queryByRole("button", { name: "Clear history…" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Move the file aside/ }));
+    await waitFor(() => expect(move).toHaveBeenCalled());
+    expect(await screen.findByText(/old history file was kept as history.db.broken-20261201T093000/)).toBeInTheDocument();
+  });
+
+  it("offers the SQL text switch and the sample size only with samples on", async () => {
+    const onSave = vi.fn().mockImplementation(async (config) => ({ ok: true, config, fieldErrors: {} }));
+    const { user } = setup(onSave);
+    expect(screen.queryByLabelText("Result sample size")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: /Store SQL text/ }));
+    await user.click(screen.getByRole("switch", { name: /Store result samples/ }));
+    expect(screen.getByLabelText("Result sample size")).toHaveValue("50");
+    const max = screen.getByLabelText("Keep at most");
+    await user.clear(max);
+    await user.type(max, "100");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const saved = onSave.mock.calls[0]![0];
+    expect(saved.history).toEqual({ enabled: true, retentionDays: 30, maxSessions: 100, storeSqlText: false, storeResultSamples: true, resultSampleRows: 50 });
   });
 });

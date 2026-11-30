@@ -28,4 +28,18 @@ describe("StatusBar problems", () => {
     render(<StatusBar config={testConfig()} onOpenSettings={vi.fn()} connection={null} />);
     expect(screen.queryByRole("button", { name: /problem/ })).not.toBeInTheDocument();
   });
+
+  it("warns when history is on but unavailable, and opens Settings", async () => {
+    const onOpenSettings = vi.fn();
+    const status = { enabled: true, available: false, path: "history.db", reason: "The history file is damaged.", canMoveAside: true, sessions: 0, runs: 0 };
+    const { rerender } = render(<StatusBar config={testConfig()} onOpenSettings={onOpenSettings} connection={null} history={status} />);
+    const chip = screen.getByRole("button", { name: /History off/ });
+    expect(chip).toHaveAttribute("title", expect.stringContaining("The history file is damaged."));
+    await userEvent.setup().click(chip);
+    expect(onOpenSettings).toHaveBeenCalled();
+    rerender(<StatusBar config={testConfig()} onOpenSettings={onOpenSettings} connection={null} history={{ ...status, available: true }} />);
+    expect(screen.queryByRole("button", { name: /History off/ })).not.toBeInTheDocument();
+    rerender(<StatusBar config={testConfig()} onOpenSettings={onOpenSettings} connection={null} history={{ ...status, enabled: false }} />);
+    expect(screen.queryByRole("button", { name: /History off/ })).not.toBeInTheDocument();
+  });
 });

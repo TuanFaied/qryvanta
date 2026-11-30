@@ -272,6 +272,19 @@ export interface FileDocument {
 }
 
 /**
+ * HistoryResult is the outcome of a history action: Error is empty on success.
+ */
+export interface HistoryResult {
+    "error": string;
+
+    /**
+     * MovedTo is where MoveAside put the old file.
+     */
+    "movedTo": string;
+    "status": app$0.HistoryStatus;
+}
+
+/**
  * MetadataError is a failure the explorer shows on the node that failed to load.
  */
 export interface MetadataError {

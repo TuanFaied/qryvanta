@@ -6,6 +6,7 @@ import * as AppService from "./appservice.js";
 import * as CompareService from "./compareservice.js";
 import * as ConnectionService from "./connectionservice.js";
 import * as FileService from "./fileservice.js";
+import * as HistoryService from "./historyservice.js";
 import * as QueryService from "./queryservice.js";
 import * as SchemaService from "./schemaservice.js";
 import * as WindowService from "./windowservice.js";
@@ -15,6 +16,7 @@ export {
     CompareService,
     ConnectionService,
     FileService,
+    HistoryService,
     QueryService,
     SchemaService,
     WindowService
@@ -39,6 +41,7 @@ export type {
     DiagnosisEvent,
     ExecutionEvent,
     FileDocument,
+    HistoryResult,
     MetadataError,
     NodeGap,
     ObjectsResult,

@@ -91,13 +91,20 @@ type Execution struct {
 	LockTimeoutSeconds int `json:"lockTimeoutSeconds"`
 }
 
-// History controls local session history retention.
+// History controls the local history database (architecture D7): what it keeps and for how long.
 type History struct {
 	Enabled       bool `json:"enabled"`
 	RetentionDays int  `json:"retentionDays"`
+	// MaxSessions keeps at most this many debugging sessions; older ones are pruned.
+	MaxSessions int `json:"maxSessions"`
+	// StoreSQLText stores query text (and probe SQL, plan XML and finding details, which quote
+	// it). Off, no SQL text is stored at all.
+	StoreSQLText bool `json:"storeSqlText"`
 	// StoreResultSamples stores a small sample of result rows with each session. Off by default
 	// because results may contain sensitive data.
 	StoreResultSamples bool `json:"storeResultSamples"`
+	// ResultSampleRows caps each stored result sample.
+	ResultSampleRows int `json:"resultSampleRows"`
 }
 
 // Logging controls the application log file.
@@ -125,6 +132,10 @@ const (
 	MaxLockTimeout    = 300
 	MinRetentionDays  = 1
 	MaxRetentionDays  = 3650
+	MinMaxSessions    = 1
+	MaxMaxSessions    = 100_000
+	MinSampleRows     = 1
+	MaxSampleRows     = 1000
 	MinIndentSize     = 1
 	MaxIndentSize     = 8
 	MinEditorFontSize = 8
@@ -157,7 +168,10 @@ func Default() Config {
 		History: History{
 			Enabled:            true,
 			RetentionDays:      30,
+			MaxSessions:        500,
+			StoreSQLText:       true,
 			StoreResultSamples: false,
+			ResultSampleRows:   50,
 		},
 		Logging: Logging{
 			Level:      LogInfo,
@@ -211,6 +225,8 @@ func (c Config) Validate() error {
 	checkRange("formatting.indentSize", c.Formatting.IndentSize, MinIndentSize, MaxIndentSize)
 
 	checkRange("history.retentionDays", c.History.RetentionDays, MinRetentionDays, MaxRetentionDays)
+	checkRange("history.maxSessions", c.History.MaxSessions, MinMaxSessions, MaxMaxSessions)
+	checkRange("history.resultSampleRows", c.History.ResultSampleRows, MinSampleRows, MaxSampleRows)
 
 	switch c.Logging.Level {
 	case LogDebug, LogInfo, LogWarn, LogError:

@@ -155,17 +155,17 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	case "config":
 		return cmdConfig(rest[1:], *configPath, stdout)
 	case "connections":
-		return cmdConnections(rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout)
+		return cmdConnections(rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout)
 	case "run":
-		return cmdRun(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+		return cmdRun(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "diagnose":
-		return cmdDiagnose(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+		return cmdDiagnose(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "compare":
-		return cmdCompare(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+		return cmdCompare(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "plan":
-		return cmdPlan(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+		return cmdPlan(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "parse":
-		return cmdParse(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+		return cmdParse(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "help":
 		return flag.ErrHelp
 	default:

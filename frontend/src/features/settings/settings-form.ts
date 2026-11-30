@@ -12,6 +12,8 @@ export const numericFields = [
   { path: "execution.probeTimeoutSeconds", label: "Probe query timeout", unit: "seconds" },
   { path: "execution.maxProbesPerRun", label: "Maximum probe queries per run", unit: "queries" },
   { path: "history.retentionDays", label: "Keep history for", unit: "days" },
+  { path: "history.maxSessions", label: "Keep at most", unit: "sessions" },
+  { path: "history.resultSampleRows", label: "Result sample size", unit: "rows" },
 ] as const;
 
 export type NumericPath = (typeof numericFields)[number]["path"];

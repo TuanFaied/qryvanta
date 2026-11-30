@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A local history database (architecture D7): `history.db` next to `config.json`. It uses SQLite
+  through `modernc.org/sqlite`, so the build still needs no cgo.
+  - **Schema:** versioned migrations embedded in the binary, each applied in a transaction at
+    startup. A database from a newer version is refused, never downgraded. WAL mode.
+  - **Never fatal:** a damaged, locked or newer file never stops the app. The status bar shows
+    "History off", and Settings > History can move the file aside (it is kept) and start anew.
+  - **Retention:** keep N days (30) and at most M sessions (500), pruned at startup and daily.
+    Clear history deletes everything and compacts the file.
+  - **Privacy:**
+    - no result rows unless result samples are on (off by default, capped at 50 rows);
+    - a new Store SQL text setting keeps no SQL text at all when off;
+    - passwords and connection strings are never stored.
+  - **CI:** builds with `CGO_ENABLED=0` for Windows and Linux.
+
 - The result comparison viewer (architecture D9):
   - **Compare with…** on a result compares it with another tab's latest result. The dialog can
     run that tab first, or run both, in read-only mode.

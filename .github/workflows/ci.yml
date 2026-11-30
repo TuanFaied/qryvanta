@@ -28,6 +28,15 @@ jobs:
           if [ -n "$unformatted" ]; then echo "Run gofmt on:"; echo "$unformatted"; exit 1; fi
       - run: go vet ./...
       - run: go test -count=1 ./...
+      # The history database uses modernc.org/sqlite (pure Go): the build must not need cgo.
+      # On Linux, Wails' desktop adapter needs cgo, so it is the one package left out there.
+      - name: Build without cgo (Windows, and Linux except the desktop adapter)
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go build ./...
+          GOOS=linux GOARCH=amd64 go build $(go list ./internal/... | grep -v /internal/desktop) ./cmd/qryvanta-cli
 
   frontend:
     name: Frontend (typecheck, test, build)

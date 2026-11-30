@@ -1,10 +1,23 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { backend } from "@/services/backend";
 import { testConfig, testInfo } from "@/test/fixtures";
 import { Workbench } from "./Workbench";
+
+// The workbench reads the history status at startup; there is no backend in tests.
+beforeEach(() => {
+  vi.spyOn(backend, "historyStatus").mockResolvedValue({
+    enabled: true,
+    available: true,
+    path: "history.db",
+    reason: "",
+    canMoveAside: false,
+    sessions: 0,
+    runs: 0,
+  });
+});
 
 function renderWorkbench(info = testInfo()) {
   return render(

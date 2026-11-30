@@ -28,6 +28,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/parser/sidecar"
 	"github.com/TuanFaied/qryvanta/internal/schema"
 	"github.com/TuanFaied/qryvanta/internal/security"
+	"github.com/TuanFaied/qryvanta/internal/storage"
 	"github.com/TuanFaied/qryvanta/internal/version"
 )
 
@@ -60,6 +61,8 @@ type Options struct {
 	// Parser overrides the T-SQL parser (default: the ScriptDom sidecar next to the executable,
 	// or at QRYVANTA_PARSER_PATH). It is closed by Core.Close.
 	Parser parser.Parser
+	// DisableHistory leaves the history database closed (CLI commands and most tests).
+	DisableHistory bool
 	// AllowWrites turns read-only mode off for this process regardless of the settings. Only
 	// the CLI's explicit --allow-writes flag sets it; it is fixed at startup, so no caller of
 	// Execute can change the policy.
@@ -79,6 +82,7 @@ type Core struct {
 	meta        metadataCache
 	analyses    analysisStore
 	allowWrites bool
+	hist        history
 
 	mu  sync.RWMutex
 	cfg config.Config
@@ -173,6 +177,13 @@ func New(opts Options) (*Core, error) {
 	if c.parser == nil {
 		// The process starts on first use, so short CLI commands that never parse pay nothing.
 		c.parser = sidecar.New(sidecar.Options{Log: log.ForComponent("parser", slog.LevelDebug)})
+	}
+
+	c.hist.path = filepath.Join(filepath.Dir(path), storage.FileName)
+	c.hist.disabled = opts.DisableHistory
+	if !opts.DisableHistory {
+		c.openHistory(cfg.History)
+		c.startPruning()
 	}
 	return c, nil
 }
@@ -412,6 +423,10 @@ func (c *Core) UpdateConfig(cfg config.Config) error {
 	old := c.cfg
 	c.cfg = cfg
 	c.log.Level.Set(logging.ParseLevel(cfg.Logging.Level))
+	if !c.hist.disabled {
+		// c.mu is held: history takes the values directly and never calls Config().
+		c.applyHistoryConfig(old.History, cfg.History)
+	}
 	if old.Logging.Level != cfg.Logging.Level {
 		c.log.Info("log level changed", "from", old.Logging.Level, "to", cfg.Logging.Level)
 	}
@@ -423,6 +438,13 @@ func (c *Core) UpdateConfig(cfg config.Config) error {
 func (c *Core) Close() error {
 	c.log.Info("qryvanta stopping")
 	var errs []error
+	if c.hist.stop != nil {
+		close(c.hist.stop)
+		<-c.hist.done
+	}
+	c.hist.mu.Lock()
+	c.closeHistoryLocked()
+	c.hist.mu.Unlock()
 	if err := c.pool.Close(); err != nil {
 		errs = append(errs, fmt.Errorf("close connections: %w", err))
 	}
