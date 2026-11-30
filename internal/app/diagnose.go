@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/TuanFaied/qryvanta/internal/analyzer"
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
@@ -69,6 +70,10 @@ type DiagnoseOptions struct {
 	// limits): PlanEstimated compiles it without running it, PlanActual runs it. PlanNone, or no
 	// connection in Target, skips plans. Ignored when Plans is set.
 	Plan executor.PlanMode
+	// SessionID records the diagnosis in the history as that debugging session (the desktop
+	// app passes the ID of the run Execute with debugging started, so the run and its diagnosis
+	// are one session). Empty records nothing: Analyze is not a session.
+	SessionID string
 	// Plans, when set, supplies plans already captured for exactly sql (the desktop app's run
 	// with "Include actual plan"), and may wait for them. When it returns none, Plan applies.
 	Plans func(ctx context.Context) []executor.Plan
@@ -86,8 +91,10 @@ type Diagnosis struct {
 	// PlanMode is the kind of plan the findings used, empty without one.
 	PlanMode executor.PlanMode `json:"planMode,omitempty"`
 
-	// plans are the plans the plan step read, linked to the script, for the row-count overlay.
-	plans []analyzer.PlanDoc
+	// plans are the plans the plan step read, linked to the script, for the row-count overlay;
+	// rawPlans are their documents, for the history.
+	plans    []analyzer.PlanDoc
+	rawPlans []executor.Plan
 }
 
 // Diagnose runs the debugging flow over sql: parse and check the policy, the static rules, the
@@ -102,6 +109,11 @@ func (c *Core) Diagnose(ctx context.Context, sql string, opts DiagnoseOptions) (
 			Metadata: MetadataStatus{Unresolved: []UnresolvedTable{}}},
 		Refusals: []executor.Refusal{},
 		Steps:    []StepEvent{},
+	}
+	started := time.Now()
+	if opts.SessionID != "" {
+		// Record whatever the diagnosis reached, also when it stops early.
+		defer func() { c.recordDiagnosisOf(ctx, &d, sql, opts, started) }()
 	}
 	emit := func(e StepEvent) {
 		if e.Status != StepRunning {
@@ -353,6 +365,7 @@ func (c *Core) diagnosePlan(ctx context.Context, sql string, res *parser.Result,
 	d.Report = rep
 	d.PlanMode = mode
 	d.plans = in.Plans
+	d.rawPlans = docs
 	label := "Estimated"
 	if mode == executor.PlanActual {
 		label = "Actual"

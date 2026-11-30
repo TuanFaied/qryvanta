@@ -16,7 +16,7 @@ import (
 
 type planOptions struct {
 	conn, database, file, query, format, out string
-	estimated, actual                        bool
+	estimated, actual, noHistory             bool
 	timeout                                  int
 }
 
@@ -33,6 +33,7 @@ func parsePlanFlags(args []string) (planOptions, error) {
 	fs.BoolVar(&o.estimated, "estimated", false, "compile the query without running it")
 	fs.BoolVar(&o.actual, "actual", false, "run the query and capture the actual plans")
 	fs.IntVar(&o.timeout, "timeout", 0, "timeout in seconds (default: the configured timeout)")
+	fs.BoolVar(&o.noHistory, "no-history", false, "do not record this run in the history")
 	if err := fs.Parse(args); err != nil {
 		return o, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -110,6 +111,9 @@ func cmdPlan(ctx context.Context, args []string, opts app.Options, stdout, stder
 		}
 	}
 
+	if o.noHistory {
+		opts.DisableHistory = true
+	}
 	core, err := app.New(opts)
 	if err != nil {
 		return err
@@ -137,7 +141,7 @@ func cmdPlan(ctx context.Context, args []string, opts app.Options, stdout, stder
 	}
 
 	sink := &planSink{}
-	sum := core.Execute(ctx, prof.ID, executor.Request{SQL: sql, Database: database, Limits: limits, Plan: mode}, sink)
+	sum := core.Run(ctx, app.RunOptions{ConnectionID: prof.ID}, executor.Request{SQL: sql, Database: database, Limits: limits, Plan: mode}, sink)
 	res := planResult{Connection: prof.Name, Database: database, Mode: mode, Outcome: sum.Outcome, Plans: []planDocument{},
 		Messages: sink.messages, Refusals: sum.Refusals, Error: sum.Error}
 	if res.Messages == nil {

@@ -152,7 +152,10 @@ func (s *QueryService) Execute(ctx context.Context, runID, connectionID, databas
 		s.plansMu.Unlock()
 	}
 	req := executor.Request{SQL: sql, Database: database, Limits: s.core.ExecutionLimits(), Plan: mode}
-	sum := s.core.Execute(ctx, connectionID, req, &eventSink{runID: runID, emit: s.emit, keep: s.keepPlan})
+	// Recorded in the history as a session of its own, or as the run of an Execute with
+	// debugging (the diagnosis records under the same ID).
+	sum := s.core.Run(ctx, app.RunOptions{ConnectionID: connectionID, RunID: runID, SessionID: runID}, req,
+		&eventSink{runID: runID, emit: s.emit, keep: s.keepPlan})
 	s.emit(ExecutionEvent{RunID: runID, Kind: KindDone, Summary: &sum})
 	return sum, nil
 }
@@ -336,15 +339,22 @@ func (s *QueryService) PlanGraph(ctx context.Context, runID string, index int) P
 		return out
 	}
 	doc := plans[index]
-	p, err := plan.Parse(strings.NewReader(doc.XML), 0)
+	return planGraphOf(ctx, s.core.Parser(), sql, doc.Batch, doc.XML)
+}
+
+// planGraphOf parses a plan document, links it to the SQL of its run (batch is 0-based) and
+// computes each operator's estimate gap. The history shows recorded plans with it too.
+func planGraphOf(ctx context.Context, ps parser.Parser, sql string, batch int, xml string) PlanGraph {
+	out := PlanGraph{Gaps: []NodeGap{}}
+	p, err := plan.Parse(strings.NewReader(xml), 0)
 	if err != nil {
 		out.Error = "The plan cannot be shown: " + err.Error()
 		return out
 	}
-	out.Plan, out.Batch = p, doc.Batch
-	if res, err := s.core.Parser().Parse(ctx, sql, parser.Options{Model: true}); err == nil && doc.Batch < len(res.Batches) {
-		b := res.Batches[doc.Batch]
-		plan.Link(p, doc.Batch, sql, b)
+	out.Plan, out.Batch = p, batch
+	if res, err := ps.Parse(ctx, sql, parser.Options{Model: true}); err == nil && batch < len(res.Batches) {
+		b := res.Batches[batch]
+		plan.Link(p, batch, sql, b)
 		for i := range p.Statements {
 			st := &p.Statements[i]
 			if st.Script != nil && st.Script.Statement < len(b.Statements) {

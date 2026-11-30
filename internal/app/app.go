@@ -28,6 +28,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/parser/sidecar"
 	"github.com/TuanFaied/qryvanta/internal/schema"
 	"github.com/TuanFaied/qryvanta/internal/security"
+	"github.com/TuanFaied/qryvanta/internal/session"
 	"github.com/TuanFaied/qryvanta/internal/storage"
 	"github.com/TuanFaied/qryvanta/internal/version"
 )
@@ -83,6 +84,7 @@ type Core struct {
 	analyses    analysisStore
 	allowWrites bool
 	hist        history
+	sessions    *session.Recorder
 
 	mu  sync.RWMutex
 	cfg config.Config
@@ -179,6 +181,7 @@ func New(opts Options) (*Core, error) {
 		c.parser = sidecar.New(sidecar.Options{Log: log.ForComponent("parser", slog.LevelDebug)})
 	}
 
+	c.sessions = session.New(c.HistoryStore, c.HistoryPolicy)
 	c.hist.path = filepath.Join(filepath.Dir(path), storage.FileName)
 	c.hist.disabled = opts.DisableHistory
 	if !opts.DisableHistory {

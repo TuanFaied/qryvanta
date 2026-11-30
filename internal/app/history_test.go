@@ -65,7 +65,7 @@ func TestHistoryFollowsTheSettings(t *testing.T) {
 	now := time.Now()
 	for i, age := range []int{10, 5, 1} {
 		id := string(rune('a' + i))
-		_ = s.SaveSession(ctx, storage.Session{ID: id, StartedAt: now.Add(-time.Duration(age) * 24 * time.Hour)})
+		_ = s.SaveSession(ctx, storage.Session{ID: id, StartedAt: now.Add(-time.Duration(age) * 24 * time.Hour)}, storage.Policy{StoreSQLText: true})
 	}
 	cfg := c.Config()
 	cfg.History.RetentionDays = 7

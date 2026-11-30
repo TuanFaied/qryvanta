@@ -698,8 +698,44 @@ checks that for Windows and Linux.
   It is renamed to `history.db.broken-<time>`, never deleted, and a new history starts.
 - **Access:** writes go through one mutex, and reads run in parallel (WAL). Every query is
   parameterized.
-- **Who uses it:** the desktop app opens the database (`Core.HistoryStore`). CLI commands don't
-  (`Options.DisableHistory`). Recording runs and sessions, and the history UI, come with #81.
+- **Who uses it:** the desktop app, and the CLI's `run`, `plan`, `diagnose` and `history`
+  commands. Other CLI commands, and any command given `--no-history`, leave it closed
+  (`Options.DisableHistory`).
+
+**Sessions and history (#81).** `internal/session` records into the history database and reads
+sessions back exactly as recorded.
+
+- **Run:** one execution, recorded by `Core.Run`. It keeps the SQL, connection (ID and name),
+  database, execution policy and limits, outcome, timings, row counts, the result sets' columns
+  and row counts (never rows), server messages, and the plans it captured. The desktop app's
+  Execute, and the CLI's `run` and `plan`, go through it. Internal executions (a diagnosis's plan
+  capture, probes) use `Core.Execute` and are not runs.
+- **Debugging session:** one Execute with debugging. `Core.Diagnose` records it when given
+  `DiagnoseOptions.SessionID`; Analyze passes none and records nothing.
+  - **Same session as the run:** the desktop app passes the ID of the run it started, so the run
+    and the diagnosis are one session, whichever finishes first. `SaveSession` merges them, and
+    a session once "debug" stays "debug".
+  - **What it holds:** the diagnosis as recorded (findings with their evidence and corrections,
+    probes, probe results, dismissals, steps, plans), and the query structure with its row-count
+    overlay. Approved probes update it when they finish.
+  - **Recorded even when stopped:** a diagnosis that stops early is recorded with what it reached.
+- **Storage:** schema 2 adds the session kind, title, note, SQL and finding count, plus the
+  run's policy, messages and result-set shapes and the plans' batches. Session artifacts
+  (`diagnosis`, `structure`) are JSON documents, replaced as a whole.
+- **Privacy:** with *Store SQL text* off, the diagnosis is recorded without the SQL its evidence,
+  corrections and probes quote, and without plans or the query structure (they quote it too).
+- **Desktop:**
+  - **History panel:** in the left side panel, next to the explorer, with search by SQL text
+    (and title or note), connection, outcome and date.
+  - **Open:** shows a session read-only: its SQL and runs, findings with evidence and probe
+    results, its plans in the plan view, and its query structure with the recorded row counts.
+    Nothing is recomputed or sent to a server; the plan view only parses the recorded XML.
+  - **Title and note:** a session can be given both.
+  - **Rerun:** opens the SQL in a new tab on its connection and database, and runs it there.
+  - **Delete:** removes one session.
+  - **History unavailable:** queries still run, and the panel says why the list is empty.
+- **CLI:** `qryvanta-cli history list|show <id>|delete <id>` with `--format text|json`. The CLI and
+  the desktop app share one history.
 
 ### D7a. Connecting to SQL Server
 

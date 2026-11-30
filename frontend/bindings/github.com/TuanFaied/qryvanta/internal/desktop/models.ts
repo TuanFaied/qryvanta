@@ -42,6 +42,9 @@ import * as rowcount$0 from "../rowcount/models.js";
 import * as schema$0 from "../schema/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as session$0 from "../session/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as sqlfile$0 from "../sqlfile/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -272,6 +275,21 @@ export interface FileDocument {
 }
 
 /**
+ * HistoryFilter selects sessions in the History panel. From and To are days (YYYY-MM-DD, local
+ * time), To included; empty fields match everything.
+ */
+export interface HistoryFilter {
+    "text": string;
+    "connection": string;
+    "outcome": string;
+    "kind": string;
+    "from": string;
+    "to": string;
+    "limit": number;
+    "offset": number;
+}
+
+/**
  * HistoryResult is the outcome of a history action: Error is empty on success.
  */
 export interface HistoryResult {
@@ -496,6 +514,23 @@ export interface SaveFileResult {
     "name": string;
     "encoding": sqlfile$0.Encoding;
     "error": string;
+}
+
+/**
+ * SessionDetail is a session as recorded, or why it cannot be shown.
+ */
+export interface SessionDetail {
+    "error": string;
+    "detail": session$0.Detail | null;
+}
+
+/**
+ * SessionList is the History panel's list. Error says why the history cannot be read (off,
+ * damaged): runs still work, and the panel explains the empty list.
+ */
+export interface SessionList {
+    "error": string;
+    "sessions": session$0.SessionRecord[] | null;
 }
 
 /**

@@ -113,7 +113,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 - ✅ SQLite history store (`internal/storage`): embedded migrations, WAL, retention, Clear
   history, privacy settings (no SQL text, no result rows by default), damaged files moved aside
   (#80)
-- Sessions and query history: recording runs, the history UI
+- ✅ Sessions and query history: runs and debugging sessions recorded by the desktop app and the
+  CLI, a History panel (search, open read-only as recorded, rerun, delete), `qryvanta-cli history
+  list|show|delete` (#81)
 - Reports: JSON (versioned schema, the public contract), Markdown, HTML
 - CLI: `qryvanta-cli report <session> --format md`
 

@@ -41,6 +41,7 @@ Commands:
                  Delete a profile and its stored password
   run [--conn NAME|ID] [--database DB] [--file query.sql | --query SQL]
       [--format table|json|csv] [--max-rows N] [--timeout SECONDS] [--allow-writes]
+      [--no-history]
                  Run a batch with the desktop app's engine and protections. SQL comes
                  from --query, --file or stdin. Read-only mode follows the settings:
                  it checks each script first and refuses writes to tables, DDL, EXEC
@@ -51,6 +52,7 @@ Commands:
   diagnose [--conn NAME|ID] [--database DB] [--file query.sql | --query SQL]
            [--format text|json] [--plan estimated|actual|none]
            [--probes none|ask|all] [--fail-on SEVERITY] [--timeout SECONDS]
+           [--no-history]
                  Find bugs in a query with the diagnostic engine, as "Execute with
                  debugging" does: static rules, then (with --conn) metadata rules,
                  plan rules and probes. --plan estimated (the default with --conn)
@@ -76,8 +78,19 @@ Commands:
                  equals NULL. A truncated result makes the comparison incomplete.
                  Exit codes: 0 equal, 1 different or incomplete, 2 usage error,
                  4 a query failed or the columns cannot be compared.
+  history list [--search TEXT] [--conn NAME] [--outcome OUTCOME] [--kind run|debug]
+               [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--limit N] [--format text|json]
+  history show ID [--format text|json]
+  history delete ID
+                 The local history of runs and debugging sessions, shared with the
+                 desktop app: run, plan and diagnose record into it (--no-history
+                 skips one). list shows the newest first; show prints a session as
+                 it was recorded (SQL, runs, findings with their evidence, probes);
+                 delete removes one session. Exit codes: 0 success, 1 not found or
+                 history unavailable, 2 usage error.
   plan --estimated|--actual [--conn NAME|ID] [--database DB]
        [--file query.sql | --query SQL] [--format xml|json] [--out DIR] [--timeout SECONDS]
+       [--no-history]
                  Capture execution plans. --estimated compiles the query without
                  running it (SET SHOWPLAN_XML); --actual runs it under read-only
                  mode and the limits (SET STATISTICS XML) and prints only the plans,
@@ -157,15 +170,17 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	case "connections":
 		return cmdConnections(rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout)
 	case "run":
-		return cmdRun(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
+		return cmdRun(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "diagnose":
-		return cmdDiagnose(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
+		return cmdDiagnose(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "compare":
 		return cmdCompare(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "plan":
-		return cmdPlan(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
+		return cmdPlan(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "parse":
 		return cmdParse(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
+	case "history":
+		return cmdHistory(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout)
 	case "help":
 		return flag.ErrHelp
 	default:
