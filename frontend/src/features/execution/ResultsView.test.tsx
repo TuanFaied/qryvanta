@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Run } from "@/stores/execution-store";
 
@@ -37,5 +37,16 @@ describe("ResultsView", () => {
   it("leaves the batch out for a single batch", () => {
     render(<ResultsView run={run([0, 0])} maxRows={100} />);
     expect(screen.getByRole("heading", { name: "Result 2 · 1 row" })).toBeInTheDocument();
+  });
+
+  it("offers Compare with… on a finished run with results", () => {
+    const onCompare = vi.fn();
+    const { rerender } = render(<ResultsView run={run([0])} maxRows={100} onCompare={onCompare} />);
+    fireEvent.click(screen.getByRole("button", { name: /Compare with/ }));
+    expect(onCompare).toHaveBeenCalled();
+    rerender(<ResultsView run={{ ...run([0]), status: "running" }} maxRows={100} onCompare={onCompare} />);
+    expect(screen.queryByRole("button", { name: /Compare with/ })).not.toBeInTheDocument();
+    rerender(<ResultsView run={run([0])} maxRows={100} />);
+    expect(screen.queryByRole("button", { name: /Compare with/ })).not.toBeInTheDocument();
   });
 });

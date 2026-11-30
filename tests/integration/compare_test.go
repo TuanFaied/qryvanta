@@ -64,3 +64,30 @@ func comparisonOf(res compare.Result) expectedComparison {
 	}
 	return c
 }
+
+// TestSuggestKeys: both queries of scenario 01 read dbo.Employees, whose primary key is in both
+// results; scenario 03's results (a count) have no key column.
+func TestSuggestKeys(t *testing.T) {
+	core, target, ctx := analysisCore(t)
+	cols := func(s compare.Side) []string {
+		var out []string
+		for _, c := range s.Columns {
+			out = append(out, c.Name)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		buggy, correct string
+		want           []string
+	}{
+		{"01_employees_without_department.buggy.sql", "01_employees_without_department.correct.sql", []string{"EmployeeID"}},
+		{"05_date_boundary.buggy.sql", "05_date_boundary.correct.sql", []string{"OrderID"}},
+		{"03_duplicate_customers.buggy.sql", "03_duplicate_customers.correct.sql", nil},
+	} {
+		l, r := resultOf(t, c.buggy), resultOf(t, c.correct)
+		got := core.SuggestKeys(ctx, target, readSample(t, c.buggy), readSample(t, c.correct), cols(l), cols(r))
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: keys = %v, want %v", c.buggy, got, c.want)
+		}
+	}
+}

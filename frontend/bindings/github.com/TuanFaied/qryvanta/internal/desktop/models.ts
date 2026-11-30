@@ -9,6 +9,9 @@ import * as analyzer$0 from "../analyzer/models.js";
 import * as app$0 from "../app/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as compare$0 from "../compare/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as config$0 from "../config/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -119,6 +122,29 @@ export interface AppInfo {
 export interface ColumnsResult {
     "columns": schema$0.Column[] | null;
     "error": MetadataError | null;
+}
+
+/**
+ * CompareOptions choose how to compare (compare.Options).
+ */
+export interface CompareOptions {
+    "keys": string[] | null;
+    "columns": string[] | null;
+    "mapping": { [_ in string]?: string } | null;
+
+    /**
+     * CaseInsensitive compares strings ignoring case; by default they compare exactly.
+     */
+    "caseInsensitive": boolean;
+}
+
+/**
+ * Comparison is the result of Compare. Error is set when the columns cannot be compared
+ * (missing, or of incompatible types); it names them.
+ */
+export interface Comparison {
+    "error": string;
+    "result": compare$0.Result;
 }
 
 /**
@@ -402,6 +428,19 @@ export interface QueryStructure {
      */
     "syntaxErrors": number;
     "graph": querygraph$0.Graph;
+}
+
+/**
+ * ResultInput is one result set to compare, as the results grid has it.
+ */
+export interface ResultInput {
+    "columns": executor$0.Column[] | null;
+    "rows": (executor$0.Value[] | null)[] | null;
+
+    /**
+     * Truncated is true when a row or size limit stopped the run: the comparison is incomplete.
+     */
+    "truncated": boolean;
 }
 
 /**

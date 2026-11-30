@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The result comparison viewer (architecture D9):
+  - **Compare with…** on a result compares it with another tab's latest result. The dialog can
+    run that tab first, or run both, in read-only mode.
+  - **Matching:** by key, by selected columns, or by full rows.
+  - **Key suggestion:** a key of a table both queries read, suggested from metadata and confirmed
+    by the user.
+  - **Columns:** those with different names can be mapped.
+  - **The Comparison tab:** both results side by side, scrolling together.
+    - Rows are coloured added, removed, changed or duplicate key, and changed cells are
+      highlighted.
+    - Multiset rows show their counts ("3× left, 1× right").
+    - A summary, a differences-only filter, and Copy differences (TSV).
+    - A truncated result shows that the comparison is incomplete.
+  - **Backend:** `compare.Options.Align` pairs every row of both sides for the viewer.
+
 - Result comparison (architecture D6a):
   - **`internal/compare`** compares two result sets exactly and deterministically, in O(rows)
     memory.

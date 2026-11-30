@@ -92,7 +92,7 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   predicates (`QRY-PLAN-001`–`004`). Plans confirm `QRY-JOIN-001`, `QRY-JOIN-004` and, with actual
   rows, `QRY-JOIN-003`. Execute with debugging and `qryvanta-cli diagnose --plan` (#75)
 
-## Phase 7: Debugging visualization and comparison 🚧
+## Phase 7: Debugging visualization and comparison ✅
 
 - ✅ Query structure graph (sources → joins → filters → aggregation → output) in logical clause
   order, with collapsible CTE and subquery subgraphs, two-way editor selection and finding badges
@@ -103,7 +103,10 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 - ✅ Result comparison (`internal/compare`): key-based, selected columns, or full row (multiset).
   Added, removed, changed, and duplicate-count differences, with values compared by SQL type and
   NULLs handled explicitly; `qryvanta-cli compare` (#78)
-- Side-by-side viewer
+- ✅ Side-by-side comparison viewer: "Compare with…" another tab's result (or run it, or run
+  both), key suggestion from metadata, column mapping, aligned grids with synchronized scrolling,
+  added/removed/changed rows and cells, duplicate counts, differences-only filter, truncation
+  warning and copy as TSV (#79)
 
 ## Phase 8: Sessions, history, reports ⬜
 

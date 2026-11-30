@@ -6,6 +6,7 @@ import { Events } from "@wailsio/runtime";
 import { QryvantaCloseRequested, QryvantaDiagnosis, QryvantaExecution, QryvantaProbe } from "../../bindings/events";
 import {
   AnalysisService,
+  CompareService,
   AppService,
   ConnectionService,
   FileService,
@@ -32,6 +33,8 @@ import type {
   NodeGap,
   PlanGraph,
   PlanInfo,
+  CompareOptions,
+  Comparison,
   ProbeEvent,
   ProbeRun,
   QueryStructure,
@@ -72,6 +75,14 @@ export type { DiagnosisEvent, StepEvent };
 export type { PlanInfo };
 export type { NodeGap, PlanGraph };
 export type { QueryStructure, ProbeEvent, RowCounts };
+export type { CompareOptions, Comparison };
+export type {
+  AlignedRow,
+  ColumnPair as ComparedColumn,
+  DuplicateKey,
+  Result as ComparisonResult,
+  Summary as ComparisonSummary,
+} from "../../bindings/github.com/TuanFaied/qryvanta/internal/compare/models";
 export type {
   Change as RowChange,
   Count as RowCount,
@@ -302,6 +313,45 @@ export const backend = {
    * A plan of a recent run as an operator graph, linked to the run's SQL where unambiguous.
    * error is set when it cannot be shown (no longer kept, unsupported version).
    */
+  /**
+   * Compares two result sets exactly (architecture D6a) and aligns every row for the viewer. The
+   * rows go to the backend for the comparison only; nothing is kept there.
+   */
+  compareResults: (
+    left: { columns: ResultColumn[]; rows: Value[][]; truncated: boolean },
+    right: { columns: ResultColumn[]; rows: Value[][]; truncated: boolean },
+    options: CompareOptions,
+  ): Promise<Comparison> =>
+    call("Compare the results", async () => {
+      const c = await CompareService.Compare(left, right, options);
+      const r = c.result;
+      return {
+        ...c,
+        result: {
+          ...r,
+          incomplete: r.incomplete ?? [],
+          columns: r.columns ?? [],
+          onlyLeft: r.onlyLeft ?? [],
+          onlyRight: r.onlyRight ?? [],
+          rows: r.rows ?? [],
+          duplicateKeys: r.duplicateKeys ?? [],
+          notes: r.notes ?? [],
+          aligned: r.aligned ?? [],
+        },
+      };
+    }),
+
+  /** Key columns to suggest when both queries read the same table (from its keys); empty when none. */
+  suggestCompareKeys: (
+    connectionId: string,
+    database: string,
+    leftSql: string,
+    rightSql: string,
+    leftColumns: string[],
+    rightColumns: string[],
+  ): Promise<string[]> =>
+    call("Suggest key columns", async () => (await CompareService.SuggestKeys(connectionId, database, leftSql, rightSql, leftColumns, rightColumns)) ?? []),
+
   /** The logical structure (clause order) of the queries in sql, for the Structure view. */
   queryStructure: (sql: string, signal?: AbortSignal): Promise<QueryStructure> =>
     call("Show the query structure", async () => {
