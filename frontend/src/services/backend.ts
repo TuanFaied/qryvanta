@@ -36,7 +36,10 @@ import type {
   PlanInfo,
   CompareOptions,
   Comparison,
+  HistoryFilter,
   HistoryResult,
+  SessionDetail,
+  SessionList,
   ProbeEvent,
   ProbeRun,
   QueryStructure,
@@ -79,6 +82,15 @@ export type { NodeGap, PlanGraph };
 export type { QueryStructure, ProbeEvent, RowCounts };
 export type { CompareOptions, Comparison, HistoryResult };
 export type { HistoryStatus } from "../../bindings/github.com/TuanFaied/qryvanta/internal/app/models";
+export type { HistoryFilter, SessionDetail, SessionList };
+export type {
+  Detail as RecordedSession,
+  Diagnosis as RecordedDiagnosis,
+  PlanDoc as RecordedPlan,
+  RunRecord as RecordedRun,
+  SessionRecord,
+  Structure as RecordedStructure,
+} from "../../bindings/github.com/TuanFaied/qryvanta/internal/session/models";
 export type {
   AlignedRow,
   ColumnPair as ComparedColumn,
@@ -213,7 +225,8 @@ function withSignal<T>(promise: Cancellable<T>, signal?: AbortSignal): Promise<T
 /** The plan Execute with debugging reads: none, an estimated one, or the actual plan of a run. */
 export interface DebugPlan {
   mode: "" | "estimated" | "actual";
-  /** The query run whose actual plan to use (mode "actual"). */
+  /** The query run Execute with debugging started: its actual plan is used in mode "actual",
+   * and the diagnosis is recorded in the history with it, as one debugging session. */
   runId?: string;
 }
 
@@ -318,6 +331,54 @@ export const backend = {
    */
   /** Whether the local history database is on and working, and how much it holds. */
   historyStatus: () => call("Read the history status", () => HistoryService.Status()),
+
+  /** Sessions in the history, newest first; error explains an empty list (history off, damaged). */
+  historyList: (filter: HistoryFilter): Promise<SessionList> =>
+    call("Read the history", async () => {
+      const r = await HistoryService.List(filter);
+      return { ...r, sessions: r.sessions ?? [] };
+    }),
+
+  /** A session exactly as it was recorded (nothing is recomputed). */
+  historySession: (id: string): Promise<SessionDetail> =>
+    call("Open the session", async () => {
+      const r = await HistoryService.Get(id);
+      const d = r.detail;
+      if (!d) return r;
+      const diagnosis = d.diagnosis
+        ? {
+            ...d.diagnosis,
+            findings: (d.diagnosis.findings ?? []).map((f) => ({ ...f, evidence: f.evidence ?? [] })),
+            dismissed: d.diagnosis.dismissed ?? [],
+            probes: d.diagnosis.probes ?? [],
+            results: d.diagnosis.results ?? [],
+            steps: d.diagnosis.steps ?? [],
+            plans: d.diagnosis.plans ?? [],
+          }
+        : null;
+      const runs = (d.runs ?? []).map((run) => ({
+        ...run,
+        resultSets: run.resultSets ?? [],
+        messages: run.messages ?? [],
+        plans: run.plans ?? [],
+        samples: run.samples ?? [],
+      }));
+      return { ...r, detail: { ...d, runs, diagnosis } };
+    }),
+
+  /** Deletes one session; returns an error message, or "" when it was deleted. */
+  deleteHistorySession: (id: string): Promise<string> => call("Delete the session", () => HistoryService.Delete(id)),
+
+  /** Sets a session's title and note; returns an error message, or "". */
+  setHistoryNote: (id: string, title: string, note: string): Promise<string> =>
+    call("Save the note", () => HistoryService.SetNote(id, title, note)),
+
+  /** A recorded plan as a graph: source "run" (plan index of run runIndex) or "diagnosis". */
+  historyPlanGraph: (id: string, source: "run" | "diagnosis", runIndex: number, index: number): Promise<PlanGraph> =>
+    call("Show the plan", async () => {
+      const g = await HistoryService.PlanGraph(id, source, runIndex, index);
+      return { ...g, gaps: g.gaps ?? [] };
+    }),
 
   /** Deletes all history and compacts the file. */
   clearHistory: (): Promise<HistoryResult> => call("Clear history", () => HistoryService.Clear()),

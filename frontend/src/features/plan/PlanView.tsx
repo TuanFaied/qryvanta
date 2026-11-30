@@ -11,6 +11,10 @@ export interface PlanViewProps {
   run: Run;
   /** Selects a range of the run's tab in the editor (1-based editor line and column). */
   onRevealRange?: (line: number, column: number, length: number) => void;
+  /** Loads a plan's graph and XML; by default from the run's plans kept in memory. The history
+   * passes its recorded plans. */
+  loadGraph?: (index: number) => Promise<PlanGraph>;
+  loadXml?: (index: number) => Promise<string>;
 }
 
 interface Choice {
@@ -25,7 +29,9 @@ const LABEL_LENGTH = 70;
  * The plans of a run as graphs (architecture D6). Every number is labelled estimated or actual,
  * and a missing one reads "unavailable".
  */
-export function PlanView({ run, onRevealRange }: PlanViewProps) {
+export function PlanView({ run, onRevealRange, loadGraph, loadXml }: PlanViewProps) {
+  const graphOf = loadGraph ?? ((index: number) => backend.planGraph(run.runId, index));
+  const xmlOf = loadXml ?? ((index: number) => backend.planXml(run.runId, index));
   const [graphs, setGraphs] = useState<Record<number, PlanGraph>>({});
   const [choice, setChoice] = useState<Choice>({ doc: 0, statement: 0 });
   const [direction, setDirection] = useState<PlanDirection>("rtl");
@@ -37,8 +43,7 @@ export function PlanView({ run, onRevealRange }: PlanViewProps) {
     let cancelled = false;
     for (const p of run.plans) {
       if (graphs[p.index]) continue;
-      backend
-        .planGraph(run.runId, p.index)
+      graphOf(p.index)
         .then((g) => !cancelled && setGraphs((all) => ({ ...all, [p.index]: g })))
         .catch((err: unknown) =>
           !cancelled &&
@@ -91,7 +96,7 @@ export function PlanView({ run, onRevealRange }: PlanViewProps) {
   const copyXml = async () => {
     setNotice(null);
     try {
-      await navigator.clipboard.writeText(await backend.planXml(run.runId, choice.doc));
+      await navigator.clipboard.writeText(await xmlOf(choice.doc));
       setNotice("Copied the plan's XML.");
     } catch (err) {
       setNotice(err instanceof Error ? err.message : String(err));
@@ -100,7 +105,7 @@ export function PlanView({ run, onRevealRange }: PlanViewProps) {
   const save = async () => {
     setNotice(null);
     try {
-      const res = await backend.savePlanAs(`Plan ${choice.doc + 1}`, await backend.planXml(run.runId, choice.doc));
+      const res = await backend.savePlanAs(`Plan ${choice.doc + 1}`, await xmlOf(choice.doc));
       if (res.error) setNotice(res.error);
       else if (!res.cancelled) setNotice(`Saved ${res.name}: open it in SSMS.`);
     } catch (err) {

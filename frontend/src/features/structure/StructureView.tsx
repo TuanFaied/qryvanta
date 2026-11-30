@@ -317,6 +317,8 @@ export interface StructureViewProps {
   onRevealRange: (line: number, column: number, length: number) => void;
   /** Row counts of the analysis's steps (probes, plans), or null before there are any. */
   rowCounts?: RowCountOverlay | null;
+  /** A recorded structure (the history): shown as it is, without asking the backend. */
+  recorded?: QueryStructure | null;
 }
 
 type Load = { state: "loading" } | { state: "done"; data: QueryStructure } | { state: "error"; error: string };
@@ -325,7 +327,7 @@ type Load = { state: "loading" } | { state: "done"; data: QueryStructure } | { s
  * The Structure view: the analyzed SQL's queries as graphs of their logical steps. Selecting a
  * step selects its clause in the editor; moving the cursor in the analyzed text selects the step.
  */
-export function StructureView({ target, findings, activeTab, onRevealRange, rowCounts = null }: StructureViewProps) {
+export function StructureView({ target, findings, activeTab, onRevealRange, rowCounts = null, recorded = null }: StructureViewProps) {
   const sql = target?.sql ?? null;
   const [load, setLoad] = useState<Load | null>(null);
   const [index, setIndex] = useState(0);
@@ -334,6 +336,12 @@ export function StructureView({ target, findings, activeTab, onRevealRange, rowC
   useEffect(() => {
     if (sql == null) {
       setLoad(null);
+      return;
+    }
+    if (recorded) {
+      setLoad({ state: "done", data: recorded });
+      setIndex(0);
+      setSelected(null);
       return;
     }
     const controller = new AbortController();
@@ -345,7 +353,7 @@ export function StructureView({ target, findings, activeTab, onRevealRange, rowC
       .then((data) => !controller.signal.aborted && setLoad({ state: "done", data }))
       .catch((err: unknown) => !controller.signal.aborted && setLoad({ state: "error", error: err instanceof Error ? err.message : String(err) }));
     return () => controller.abort();
-  }, [sql]);
+  }, [sql, recorded]);
 
   const graph = load?.state === "done" ? load.data.graph : null;
   const statements = graph?.statements ?? [];
@@ -413,7 +421,7 @@ export function StructureView({ target, findings, activeTab, onRevealRange, rowC
         )}
         <span>Logical clause order: how SQL defines the result, not the order the server runs operators in (see the execution plan).</span>
         {load.data.syntaxErrors > 0 && <span className="text-warning">Batches with syntax errors are not shown.</span>}
-        {!current && <span>The text changed since it was analyzed: steps no longer select clauses.</span>}
+        {!current && !recorded && <span>The text changed since it was analyzed: steps no longer select clauses.</span>}
       </div>
       {counts && (
         <p className="px-5 pb-1.5 text-[11px] text-muted-foreground" aria-label="Row count legend">

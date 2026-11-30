@@ -41,6 +41,7 @@ export type {
     DiagnosisEvent,
     ExecutionEvent,
     FileDocument,
+    HistoryFilter,
     HistoryResult,
     MetadataError,
     NodeGap,
@@ -56,6 +57,8 @@ export type {
     SaveConfigResult,
     SaveConnectionResult,
     SaveFileResult,
+    SessionDetail,
+    SessionList,
     SyntaxCheck,
     TestConnectionResult
 } from "./models.js";

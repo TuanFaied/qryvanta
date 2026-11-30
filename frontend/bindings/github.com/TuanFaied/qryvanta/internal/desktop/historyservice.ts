@@ -27,10 +27,47 @@ export function Clear(): $CancellablePromise<$models.HistoryResult> {
 }
 
 /**
+ * Delete deletes one session with everything recorded for it. It returns an error message, or
+ * an empty string.
+ */
+export function Delete(id: string): $CancellablePromise<string> {
+    return $Call.ByID(3082783485, id);
+}
+
+/**
+ * Get returns a session exactly as it was recorded; nothing is recomputed.
+ */
+export function Get(id: string): $CancellablePromise<$models.SessionDetail> {
+    return $Call.ByID(775298734, id);
+}
+
+/**
+ * List returns the sessions matching f, newest first.
+ */
+export function List(f: $models.HistoryFilter): $CancellablePromise<$models.SessionList> {
+    return $Call.ByID(3612727230, f);
+}
+
+/**
  * MoveAside renames the history file (kept, never deleted) and starts a new, empty one.
  */
 export function MoveAside(): $CancellablePromise<$models.HistoryResult> {
     return $Call.ByID(225079609);
+}
+
+/**
+ * PlanGraph shows a recorded plan: source "run" is plan index of run runIndex, "diagnosis" plan
+ * index of the session's diagnosis. It is linked to the recorded SQL.
+ */
+export function PlanGraph(id: string, source: string, runIndex: number, index: number): $CancellablePromise<$models.PlanGraph> {
+    return $Call.ByID(3500934283, id, source, runIndex, index);
+}
+
+/**
+ * SetNote sets a session's title and note. It returns an error message, or an empty string.
+ */
+export function SetNote(id: string, title: string, note: string): $CancellablePromise<string> {
+    return $Call.ByID(1423928382, id, title, note);
 }
 
 /**

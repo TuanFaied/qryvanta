@@ -34,7 +34,8 @@ export function Analyze(sql: string, connectionID: string, database: string): $C
  * plan is "estimated" (compile sql for its plan, without running it), "actual" or empty (no
  * plan). "actual" uses the plans of the query run planRunID ("Include actual plan"), waiting for
  * it to end; it never runs the query itself, and falls back to an estimated plan when that run
- * gave no plan for exactly sql.
+ * gave no plan for exactly sql. planRunID, when given, is also the history session the
+ * diagnosis is recorded in (with that run); without it, the session is runID.
  */
 export function Diagnose(runID: string, sql: string, connectionID: string, database: string, plan: string, planRunID: string): $CancellablePromise<$models.Analysis> {
     return $Call.ByID(2965163450, runID, sql, connectionID, database, plan, planRunID);

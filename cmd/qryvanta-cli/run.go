@@ -41,7 +41,7 @@ const maxCellWidth = 40
 type runOptions struct {
 	conn, database, file, query, format string
 	maxRows, timeout                    int
-	allowWrites                         bool
+	allowWrites, noHistory              bool
 }
 
 func parseRunFlags(args []string) (runOptions, error) {
@@ -56,6 +56,7 @@ func parseRunFlags(args []string) (runOptions, error) {
 	fs.IntVar(&o.maxRows, "max-rows", 0, "row limit (default: the configured limit)")
 	fs.IntVar(&o.timeout, "timeout", 0, "timeout in seconds (default: the configured timeout)")
 	fs.BoolVar(&o.allowWrites, "allow-writes", false, "turn read-only mode off for this run")
+	fs.BoolVar(&o.noHistory, "no-history", false, "do not record this run in the history")
 	if err := fs.Parse(args); err != nil {
 		return o, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -142,6 +143,9 @@ func cmdRun(ctx context.Context, args []string, opts app.Options, stdout, stderr
 	}
 
 	opts.AllowWrites = o.allowWrites
+	if o.noHistory {
+		opts.DisableHistory = true
+	}
 	core, err := app.New(opts)
 	if err != nil {
 		return err
@@ -185,7 +189,7 @@ func cmdRun(ctx context.Context, args []string, opts app.Options, stdout, stderr
 	}
 
 	col := &executor.Collector{}
-	sum := core.Execute(ctx, prof.ID, executor.Request{SQL: sql, Database: database, Limits: limits}, col)
+	sum := core.Run(ctx, app.RunOptions{ConnectionID: prof.ID}, executor.Request{SQL: sql, Database: database, Limits: limits}, col)
 	res := buildResult(prof.Name, database, policy.ReadOnly, limits, sum, col)
 
 	switch o.format {

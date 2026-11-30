@@ -2,8 +2,12 @@ package desktop
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/TuanFaied/qryvanta/internal/app"
+	"github.com/TuanFaied/qryvanta/internal/session"
+	"github.com/TuanFaied/qryvanta/internal/storage"
 )
 
 // HistoryService manages the local history database for the UI: its status (the status bar
@@ -48,4 +52,118 @@ func (s *HistoryService) MoveAside(ctx context.Context) HistoryResult {
 	r.MovedTo = to
 	r.Status = s.core.HistoryStatus(ctx)
 	return r
+}
+
+// HistoryFilter selects sessions in the History panel. From and To are days (YYYY-MM-DD, local
+// time), To included; empty fields match everything.
+type HistoryFilter struct {
+	Text       string `json:"text"`
+	Connection string `json:"connection"`
+	Outcome    string `json:"outcome"`
+	Kind       string `json:"kind"`
+	From       string `json:"from"`
+	To         string `json:"to"`
+	Limit      int    `json:"limit"`
+	Offset     int    `json:"offset"`
+}
+
+// SessionList is the History panel's list. Error says why the history cannot be read (off,
+// damaged): runs still work, and the panel explains the empty list.
+type SessionList struct {
+	Error    string                  `json:"error"`
+	Sessions []session.SessionRecord `json:"sessions"`
+}
+
+func parseDay(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	return time.ParseInLocation("2006-01-02", s, time.Local)
+}
+
+// List returns the sessions matching f, newest first.
+func (s *HistoryService) List(ctx context.Context, f HistoryFilter) SessionList {
+	from, err := parseDay(f.From)
+	if err != nil {
+		return SessionList{Error: "The start date is not a date (YYYY-MM-DD).", Sessions: []session.SessionRecord{}}
+	}
+	to, err := parseDay(f.To)
+	if err != nil {
+		return SessionList{Error: "The end date is not a date (YYYY-MM-DD).", Sessions: []session.SessionRecord{}}
+	}
+	if !to.IsZero() {
+		to = to.AddDate(0, 0, 1) // the whole end day
+	}
+	list, err := s.core.Sessions().List(ctx, storage.Filter{Text: f.Text, Connection: f.Connection, Outcome: f.Outcome, Kind: f.Kind,
+		From: from, To: to, Limit: f.Limit, Offset: f.Offset})
+	if err != nil {
+		return SessionList{Error: historyError(ctx, s.core, err), Sessions: []session.SessionRecord{}}
+	}
+	return SessionList{Sessions: list}
+}
+
+func historyError(ctx context.Context, core *app.Core, err error) string {
+	if errors.Is(err, session.ErrUnavailable) {
+		st := core.HistoryStatus(ctx)
+		if !st.Enabled {
+			return "History is turned off (Settings > History)."
+		}
+		if st.Reason != "" {
+			return st.Reason
+		}
+	}
+	return err.Error()
+}
+
+// SessionDetail is a session as recorded, or why it cannot be shown.
+type SessionDetail struct {
+	Error  string          `json:"error"`
+	Detail *session.Detail `json:"detail"`
+}
+
+// Get returns a session exactly as it was recorded; nothing is recomputed.
+func (s *HistoryService) Get(ctx context.Context, id string) SessionDetail {
+	d, err := s.core.Sessions().Get(ctx, id)
+	if err != nil {
+		return SessionDetail{Error: historyError(ctx, s.core, err)}
+	}
+	return SessionDetail{Detail: &d}
+}
+
+// Delete deletes one session with everything recorded for it. It returns an error message, or
+// an empty string.
+func (s *HistoryService) Delete(ctx context.Context, id string) string {
+	if err := s.core.Sessions().Delete(ctx, id); err != nil {
+		return historyError(ctx, s.core, err)
+	}
+	return ""
+}
+
+// SetNote sets a session's title and note. It returns an error message, or an empty string.
+func (s *HistoryService) SetNote(ctx context.Context, id, title, note string) string {
+	if err := s.core.Sessions().SetNote(ctx, id, title, note); err != nil {
+		return historyError(ctx, s.core, err)
+	}
+	return ""
+}
+
+// PlanGraph shows a recorded plan: source "run" is plan index of run runIndex, "diagnosis" plan
+// index of the session's diagnosis. It is linked to the recorded SQL.
+func (s *HistoryService) PlanGraph(ctx context.Context, id, source string, runIndex, index int) PlanGraph {
+	d, err := s.core.Sessions().Get(ctx, id)
+	if err != nil {
+		return PlanGraph{Error: historyError(ctx, s.core, err), Gaps: []NodeGap{}}
+	}
+	var docs []session.PlanDoc
+	sql := d.Session.SQL
+	switch {
+	case source == "run" && runIndex >= 0 && runIndex < len(d.Runs):
+		docs, sql = d.Runs[runIndex].Plans, d.Runs[runIndex].SQL
+	case source == "diagnosis" && d.Diagnosis != nil:
+		docs = d.Diagnosis.Plans
+	}
+	if index < 0 || index >= len(docs) {
+		return PlanGraph{Error: "This plan was not recorded.", Gaps: []NodeGap{}}
+	}
+	return planGraphOf(ctx, s.core.Parser(), sql, docs[index].Batch, docs[index].XML)
 }

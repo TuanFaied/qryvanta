@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -22,14 +23,24 @@ type Policy struct {
 	SampleMaxBytes     int
 }
 
-// Session is a debugging session: a group of runs.
+// Session kinds.
+const (
+	KindRun   = "run"   // one Execute
+	KindDebug = "debug" // one Execute with debugging (or diagnose)
+)
+
+// Session is a group of runs: one Execute, or one Execute with debugging.
 type Session struct {
 	ID             string
 	StartedAt      time.Time
+	Kind           string
 	Title          string
+	Note           string
 	ConnectionID   string
 	ConnectionName string
 	Database       string
+	// SQL is the session's query text; not stored when the policy forbids SQL text.
+	SQL string
 }
 
 // Finding is a stored finding. Detail is the full finding as JSON.
@@ -44,10 +55,11 @@ type Probe struct {
 	Values                        map[string]string
 }
 
-// Plan is a captured showplan document.
+// Plan is a captured showplan document, with the batch (0-based) that produced it.
 type Plan struct {
-	Mode string
-	XML  string
+	Mode  string
+	Batch int
+	XML   string
 }
 
 // ResultSet is a result's columns and rows, offered for a sample; only Policy decides whether,
@@ -75,6 +87,11 @@ type Run struct {
 	Probes         []Probe
 	Plans          []Plan
 	Results        []ResultSet
+	// Policy, Messages and ResultSets are JSON documents the caller defines: the execution
+	// policy and limits, the server messages, and the result sets' shapes (never their rows).
+	Policy     json.RawMessage
+	Messages   json.RawMessage
+	ResultSets json.RawMessage
 }
 
 // StoredRun is a run as read back.
@@ -94,16 +111,225 @@ type Sample struct {
 	Truncated bool
 }
 
-// SaveSession stores a session (or updates it).
-func (s *Store) SaveSession(ctx context.Context, se Session) error {
+// SaveSession stores a session, or updates it: a run and the diagnosis of the same Execute with
+// debugging arrive separately, in either order. A session once "debug" stays "debug"; empty
+// fields never overwrite stored ones; the title and note are kept (SetNote changes them).
+func (s *Store) SaveSession(ctx context.Context, se Session, p Policy) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO sessions (id, started_at, title, connection_id, connection_name, database_name)
-		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET title = excluded.title, connection_id = excluded.connection_id,
-			connection_name = excluded.connection_name, database_name = excluded.database_name`,
-		se.ID, millis(se.StartedAt), se.Title, se.ConnectionID, se.ConnectionName, se.Database)
+	if se.Kind == "" {
+		se.Kind = KindRun
+	}
+	var sqlText any
+	if p.StoreSQLText && se.SQL != "" {
+		sqlText = se.SQL
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO sessions (id, started_at, kind, title, note, connection_id, connection_name,
+			database_name, sql_text, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			kind = CASE WHEN excluded.kind = 'debug' THEN 'debug' ELSE sessions.kind END,
+			connection_id = CASE WHEN excluded.connection_id <> '' THEN excluded.connection_id ELSE sessions.connection_id END,
+			connection_name = CASE WHEN excluded.connection_name <> '' THEN excluded.connection_name ELSE sessions.connection_name END,
+			database_name = CASE WHEN excluded.database_name <> '' THEN excluded.database_name ELSE sessions.database_name END,
+			sql_text = COALESCE(sessions.sql_text, excluded.sql_text),
+			started_at = MIN(sessions.started_at, excluded.started_at),
+			updated_at = excluded.updated_at`,
+		se.ID, millis(se.StartedAt), se.Kind, se.Title, se.Note, se.ConnectionID, se.ConnectionName, se.Database, sqlText,
+		millis(s.now()))
 	return classify(err)
+}
+
+// SetNote sets a session's title and note.
+func (s *Store) SetNote(ctx context.Context, id, title, note string) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET title = ?, note = ?, updated_at = ? WHERE id = ?`, title, note, millis(s.now()), id)
+	if err != nil {
+		return classify(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ErrNotFound: no session has the ID.
+var ErrNotFound = errors.New("no such session in the history")
+
+// SetArtifact stores (or replaces) a session artifact: a JSON document the caller defines (the
+// diagnosis, the query structure). findings, when not negative, is the session's finding count
+// for the history list.
+func (s *Store) SetArtifact(ctx context.Context, sessionID, kind string, data json.RawMessage, findings int) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return classify(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO session_artifacts (session_id, kind, json) VALUES (?, ?, ?)
+		ON CONFLICT (session_id, kind) DO UPDATE SET json = excluded.json`, sessionID, kind, string(data)); err != nil {
+		return fmt.Errorf("store %s: %w", kind, classify(err))
+	}
+	if findings >= 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET findings = ?, updated_at = ? WHERE id = ?`, findings, millis(s.now()), sessionID); err != nil {
+			return classify(err)
+		}
+	}
+	return classify(tx.Commit())
+}
+
+// Artifacts returns a session's artifacts by kind.
+func (s *Store) Artifacts(ctx context.Context, sessionID string) (map[string]json.RawMessage, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT kind, json FROM session_artifacts WHERE session_id = ?`, sessionID)
+	if err != nil {
+		return nil, classify(err)
+	}
+	defer rows.Close()
+	out := map[string]json.RawMessage{}
+	for rows.Next() {
+		var kind, data string
+		if err := rows.Scan(&kind, &data); err != nil {
+			return nil, classify(err)
+		}
+		out[kind] = json.RawMessage(data)
+	}
+	return out, classify(rows.Err())
+}
+
+// StoredSession is a session as read back.
+type StoredSession struct {
+	Session
+	UpdatedAt time.Time
+	// HasSQL is false when the session was stored without its SQL text.
+	HasSQL   bool
+	Findings int
+	// Runs, Outcome, Rows and ElapsedMs summarize the session's runs (the latest run's outcome).
+	Runs      int
+	Outcome   string
+	Rows      int64
+	ElapsedMs int64
+}
+
+const sessionColumns = `s.id, s.started_at, s.kind, s.title, s.note, s.connection_id, s.connection_name, s.database_name,
+	s.sql_text, s.updated_at, s.findings,
+	(SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id),
+	COALESCE((SELECT r.outcome FROM runs r WHERE r.session_id = s.id ORDER BY r.started_at DESC, r.id DESC LIMIT 1), ''),
+	COALESCE((SELECT r.row_count FROM runs r WHERE r.session_id = s.id ORDER BY r.started_at DESC, r.id DESC LIMIT 1), 0),
+	COALESCE((SELECT SUM(r.elapsed_ms) FROM runs r WHERE r.session_id = s.id), 0)`
+
+func scanSession(sc interface{ Scan(...any) error }) (StoredSession, error) {
+	var se StoredSession
+	var started, updated int64
+	var sqlText sql.NullString
+	err := sc.Scan(&se.ID, &started, &se.Kind, &se.Title, &se.Note, &se.ConnectionID, &se.ConnectionName, &se.Database,
+		&sqlText, &updated, &se.Findings, &se.Runs, &se.Outcome, &se.Rows, &se.ElapsedMs)
+	se.StartedAt, se.UpdatedAt = time.UnixMilli(started), time.UnixMilli(updated)
+	se.SQL, se.HasSQL = sqlText.String, sqlText.Valid
+	return se, err
+}
+
+// Session returns one session, or ErrNotFound.
+func (s *Store) Session(ctx context.Context, id string) (StoredSession, error) {
+	se, err := scanSession(s.db.QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions s WHERE s.id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return StoredSession{}, ErrNotFound
+	}
+	return se, classify(err)
+}
+
+// Filter selects sessions for the history list. Empty fields match everything.
+type Filter struct {
+	// Text matches the SQL text (of the session or any of its runs), the title or the note,
+	// as a substring, ignoring case.
+	Text string
+	// Connection matches the connection's name (substring, ignoring case) or its exact ID.
+	Connection string
+	// From and To bound the start time (To is exclusive).
+	From, To time.Time
+	// Outcome matches the outcome of any run of the session (succeeded, failed, ...).
+	Outcome string
+	// Kind is KindRun or KindDebug.
+	Kind string
+	// Limit caps the result (default 100, at most 1000); Offset skips sessions.
+	Limit, Offset int
+}
+
+// escapeLike escapes a LIKE pattern's wildcards (the queries use ESCAPE '\').
+func escapeLike(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return "%" + r.Replace(s) + "%"
+}
+
+// ListSessions returns the sessions matching f, newest first.
+func (s *Store) ListSessions(ctx context.Context, f Filter) ([]StoredSession, error) {
+	var where []string
+	var args []any
+	if f.Text != "" {
+		p := escapeLike(f.Text)
+		where = append(where, `(s.sql_text LIKE ? ESCAPE '\' OR s.title LIKE ? ESCAPE '\' OR s.note LIKE ? ESCAPE '\'
+			OR EXISTS (SELECT 1 FROM runs r WHERE r.session_id = s.id AND r.sql_text LIKE ? ESCAPE '\'))`)
+		args = append(args, p, p, p, p)
+	}
+	if f.Connection != "" {
+		where = append(where, `(s.connection_name LIKE ? ESCAPE '\' OR s.connection_id = ?)`)
+		args = append(args, escapeLike(f.Connection), f.Connection)
+	}
+	if !f.From.IsZero() {
+		where = append(where, `s.started_at >= ?`)
+		args = append(args, millis(f.From))
+	}
+	if !f.To.IsZero() {
+		where = append(where, `s.started_at < ?`)
+		args = append(args, millis(f.To))
+	}
+	if f.Outcome != "" {
+		where = append(where, `EXISTS (SELECT 1 FROM runs r WHERE r.session_id = s.id AND r.outcome = ?)`)
+		args = append(args, f.Outcome)
+	}
+	if f.Kind != "" {
+		where = append(where, `s.kind = ?`)
+		args = append(args, f.Kind)
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	limit = min(limit, 1000)
+	q := `SELECT ` + sessionColumns + ` FROM sessions s`
+	if len(where) > 0 {
+		q += ` WHERE ` + strings.Join(where, " AND ")
+	}
+	q += ` ORDER BY s.started_at DESC, s.id DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, max(f.Offset, 0))
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, classify(err)
+	}
+	defer rows.Close()
+	out := []StoredSession{}
+	for rows.Next() {
+		se, err := scanSession(rows)
+		if err != nil {
+			return nil, classify(err)
+		}
+		out = append(out, se)
+	}
+	return out, classify(rows.Err())
+}
+
+// DeleteSession deletes a session with everything it holds.
+func (s *Store) DeleteSession(ctx context.Context, id string) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	if err != nil {
+		return classify(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // SaveRun stores a run of an existing session, with its findings, probes, plans and, if the
@@ -121,10 +347,17 @@ func (s *Store) SaveRun(ctx context.Context, r Run, p Policy) error {
 	if p.StoreSQLText {
 		sqlText = r.SQL
 	}
+	doc := func(d json.RawMessage, empty string) string {
+		if len(d) == 0 {
+			return empty
+		}
+		return string(d)
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO runs (id, session_id, started_at, finished_at, connection_id, connection_name,
-			database_name, sql_text, outcome, error, elapsed_ms, row_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			database_name, sql_text, outcome, error, elapsed_ms, row_count, policy_json, messages_json, result_sets_json)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.SessionID, millis(r.StartedAt), millis(r.FinishedAt), r.ConnectionID, r.ConnectionName, r.Database,
-		sqlText, r.Outcome, r.Error, r.ElapsedMs, r.Rows); err != nil {
+		sqlText, r.Outcome, r.Error, r.ElapsedMs, r.Rows, doc(r.Policy, "{}"), doc(r.Messages, "[]"), doc(r.ResultSets, "[]")); err != nil {
 		return fmt.Errorf("store run: %w", classify(err))
 	}
 	for i, f := range r.Findings {
@@ -153,7 +386,7 @@ func (s *Store) SaveRun(ctx context.Context, r Run, p Policy) error {
 	}
 	if p.StoreSQLText {
 		for i, pl := range r.Plans {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO plans (run_id, seq, mode, xml) VALUES (?, ?, ?, ?)`, r.ID, i, pl.Mode, pl.XML); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO plans (run_id, seq, mode, batch, xml) VALUES (?, ?, ?, ?, ?)`, r.ID, i, pl.Mode, pl.Batch, pl.XML); err != nil {
 				return fmt.Errorf("store plan: %w", classify(err))
 			}
 		}
@@ -206,7 +439,8 @@ func sample(rows [][]any, maxRows, maxBytes int) ([][]any, bool) {
 // Runs returns a session's runs, oldest first.
 func (s *Store) Runs(ctx context.Context, sessionID string) ([]StoredRun, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, session_id, started_at, finished_at, connection_id, connection_name, database_name,
-			sql_text, outcome, error, elapsed_ms, row_count FROM runs WHERE session_id = ? ORDER BY started_at, id`, sessionID)
+			sql_text, outcome, error, elapsed_ms, row_count, policy_json, messages_json, result_sets_json
+			FROM runs WHERE session_id = ? ORDER BY started_at, id`, sessionID)
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -216,10 +450,12 @@ func (s *Store) Runs(ctx context.Context, sessionID string) ([]StoredRun, error)
 		var r StoredRun
 		var started, finished int64
 		var sqlText sql.NullString
+		var policy, messages, sets string
 		if err := rows.Scan(&r.ID, &r.SessionID, &started, &finished, &r.ConnectionID, &r.ConnectionName, &r.Database,
-			&sqlText, &r.Outcome, &r.Error, &r.ElapsedMs, &r.Rows); err != nil {
+			&sqlText, &r.Outcome, &r.Error, &r.ElapsedMs, &r.Rows, &policy, &messages, &sets); err != nil {
 			return nil, classify(err)
 		}
+		r.Policy, r.Messages, r.ResultSets = json.RawMessage(policy), json.RawMessage(messages), json.RawMessage(sets)
 		r.StartedAt, r.FinishedAt = time.UnixMilli(started), time.UnixMilli(finished)
 		r.SQL, r.HasSQL = sqlText.String, sqlText.Valid
 		out = append(out, r)
@@ -272,13 +508,13 @@ func (s *Store) loadChildren(ctx context.Context, r *StoredRun) error {
 	}
 	prows.Close()
 
-	plrows, err := s.db.QueryContext(ctx, `SELECT mode, xml FROM plans WHERE run_id = ? ORDER BY seq`, r.ID)
+	plrows, err := s.db.QueryContext(ctx, `SELECT mode, batch, xml FROM plans WHERE run_id = ? ORDER BY seq`, r.ID)
 	if err != nil {
 		return classify(err)
 	}
 	for plrows.Next() {
 		var p Plan
-		if err := plrows.Scan(&p.Mode, &p.XML); err != nil {
+		if err := plrows.Scan(&p.Mode, &p.Batch, &p.XML); err != nil {
 			plrows.Close()
 			return classify(err)
 		}

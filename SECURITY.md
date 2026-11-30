@@ -32,8 +32,10 @@ Qryvanta connects to your databases with your credentials, so it is designed to 
   - Turning read-only mode off requires a confirmation.
   - Qryvanta also tells you whether your login could modify data. **A read-only database login
     is the only reliable guarantee.**
-- **Local history:** the desktop app keeps a history of debugging sessions in
-  `%AppData%\Qryvanta\history.db` (SQLite) on your computer. Nothing is uploaded.
+- **Local history:** the desktop app and the CLI (`run`, `plan`, `diagnose`) keep a history of
+  runs and debugging sessions in `%AppData%\Qryvanta\history.db` (SQLite) on your computer.
+  Nothing is uploaded. `--no-history` skips one CLI command; the History panel and
+  `qryvanta-cli history delete` delete single sessions.
   - **The file contains SQL text** (queries, probe SQL, execution plans and finding details), plus
     connection profile names and IDs, database names, timings, row counts and findings.
     Settings > History > *Store SQL text* turns this off, and then no SQL text is stored at all.

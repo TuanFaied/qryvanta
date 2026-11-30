@@ -73,7 +73,9 @@ func TestMigratesFromEveryEarlierVersion(t *testing.T) {
 				t.Fatal(err)
 			}
 			if from >= 1 {
-				if err := s.SaveSession(ctx, Session{ID: "s1", StartedAt: time.Now(), Title: "kept"}); err != nil {
+				// Written as schema 1 knew it; later columns get their defaults.
+				if _, err := s.db.Exec(`INSERT INTO sessions (id, started_at, title) VALUES ('s1', 0, 'kept')`); err != nil {
+					_ = s.Close()
 					t.Fatal(err)
 				}
 			}
@@ -216,7 +218,7 @@ var defaultPolicy = Policy{StoreSQLText: true, SampleMaxRows: 100, SampleMaxByte
 func TestSavesARunWithoutResultRowsByDefault(t *testing.T) {
 	s := openTest(t, tempPath(t))
 	now := time.Now()
-	if err := s.SaveSession(ctx, Session{ID: "s1", StartedAt: now, Title: "Debug", ConnectionName: "Fixture"}); err != nil {
+	if err := s.SaveSession(ctx, Session{ID: "s1", StartedAt: now, Title: "Debug", ConnectionName: "Fixture"}, defaultPolicy); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SaveRun(ctx, run("r1", "s1", now), defaultPolicy); err != nil {
@@ -254,7 +256,7 @@ func TestSavesARunWithoutResultRowsByDefault(t *testing.T) {
 func TestResultSamplesAreCapped(t *testing.T) {
 	s := openTest(t, tempPath(t))
 	now := time.Now()
-	_ = s.SaveSession(ctx, Session{ID: "s1", StartedAt: now})
+	_ = s.SaveSession(ctx, Session{ID: "s1", StartedAt: now}, defaultPolicy)
 	r := run("r1", "s1", now)
 	r.Results = append(r.Results, ResultSet{Columns: []string{"V"}, Rows: [][]any{{"a"}, {"b"}, {"c"}, {"d"}}})
 	p := defaultPolicy
@@ -280,7 +282,7 @@ func TestResultSamplesAreCapped(t *testing.T) {
 func TestNoSQLTextWhenTheSettingIsOff(t *testing.T) {
 	s := openTest(t, tempPath(t))
 	now := time.Now()
-	_ = s.SaveSession(ctx, Session{ID: "s1", StartedAt: now})
+	_ = s.SaveSession(ctx, Session{ID: "s1", StartedAt: now}, defaultPolicy)
 	if err := s.SaveRun(ctx, run("r1", "s1", now), Policy{StoreSQLText: false}); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +314,7 @@ func TestRetention(t *testing.T) {
 	for i, age := range []int{40, 31, 29, 2, 1, 0} {
 		id := fmt.Sprintf("s%d", i)
 		started := now.Add(-time.Duration(age) * 24 * time.Hour)
-		_ = s.SaveSession(ctx, Session{ID: id, StartedAt: started})
+		_ = s.SaveSession(ctx, Session{ID: id, StartedAt: started}, defaultPolicy)
 		if err := s.SaveRun(ctx, run("r"+id, id, started), defaultPolicy); err != nil {
 			t.Fatal(err)
 		}
@@ -349,7 +351,7 @@ func TestClearDeletesEverythingAndVacuums(t *testing.T) {
 	now := time.Now()
 	for i := range 20 {
 		id := fmt.Sprintf("s%d", i)
-		_ = s.SaveSession(ctx, Session{ID: id, StartedAt: now})
+		_ = s.SaveSession(ctx, Session{ID: id, StartedAt: now}, defaultPolicy)
 		r := run("r"+id, id, now)
 		r.SQL = strings.Repeat("SELECT 'secret text' AS x; ", 200)
 		_ = s.SaveRun(ctx, r, defaultPolicy)
@@ -378,7 +380,7 @@ func TestConcurrentWritesAndReads(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			id := fmt.Sprintf("s%d", i)
-			if err := s.SaveSession(ctx, Session{ID: id, StartedAt: now}); err != nil {
+			if err := s.SaveSession(ctx, Session{ID: id, StartedAt: now}, defaultPolicy); err != nil {
 				errs <- err
 				return
 			}

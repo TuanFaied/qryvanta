@@ -35,6 +35,7 @@ var stdinIsTerminal = func() bool {
 type diagnoseOptions struct {
 	conn, database, file, query, format, probes, failOn, plan string
 	timeout                                                   int
+	noHistory                                                 bool
 }
 
 func parseDiagnoseFlags(args []string) (diagnoseOptions, error) {
@@ -50,6 +51,7 @@ func parseDiagnoseFlags(args []string) (diagnoseOptions, error) {
 	fs.StringVar(&o.plan, "plan", "", "estimated, actual or none (default: estimated with --conn, none otherwise)")
 	fs.StringVar(&o.failOn, "fail-on", "high", "lowest severity that makes the exit code 1")
 	fs.IntVar(&o.timeout, "timeout", 0, "stop the diagnosis after this many seconds (0: no limit)")
+	fs.BoolVar(&o.noHistory, "no-history", false, "do not record this diagnosis in the history")
 	if err := fs.Parse(args); err != nil {
 		return o, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -103,11 +105,13 @@ func parseDiagnoseFlags(args []string) (diagnoseOptions, error) {
 // diagnoseResult is the JSON output of "diagnose". Findings use the finding schema of the
 // diagnostic engine (diagnostics.Finding), which session reports use as well (Phase 8).
 type diagnoseResult struct {
-	Version      int                         `json:"version"`
-	Connection   string                      `json:"connection,omitempty"`
-	Database     string                      `json:"database,omitempty"`
-	Outcome      string                      `json:"outcome"`
-	Plan         executor.PlanMode           `json:"plan,omitempty"`
+	Version    int               `json:"version"`
+	Connection string            `json:"connection,omitempty"`
+	Database   string            `json:"database,omitempty"`
+	Outcome    string            `json:"outcome"`
+	Plan       executor.PlanMode `json:"plan,omitempty"`
+	// Session is the history session the diagnosis was recorded as (qryvanta-cli history show).
+	Session      string                      `json:"session,omitempty"`
 	Steps        []app.StepEvent             `json:"steps"`
 	Statements   int                         `json:"statements"`
 	SyntaxErrors int                         `json:"syntaxErrors"`
@@ -181,6 +185,9 @@ func cmdDiagnose(ctx context.Context, args []string, opts app.Options, stdout, s
 		defer cancel()
 	}
 
+	if o.noHistory {
+		opts.DisableHistory = true
+	}
 	core, err := app.New(opts)
 	if err != nil {
 		return err
@@ -215,6 +222,10 @@ func cmdDiagnose(ctx context.Context, args []string, opts app.Options, stdout, s
 	}}
 	if o.plan != "none" {
 		dopts.Plan = executor.PlanMode(o.plan)
+	}
+	if core.HistoryStore() != nil {
+		dopts.SessionID = app.NewID()
+		res.Session = dopts.SessionID
 	}
 	switch o.probes {
 	case "all":

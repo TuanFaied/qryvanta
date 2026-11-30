@@ -388,6 +388,35 @@ qryvanta-cli diagnose --file query.sql --format json --fail-on medium
 - Probes run under the read-only session guard with the probe timeout, two at a time, as in the
   desktop app.
 
+## History from the CLI
+
+`run`, `plan` and `diagnose` record into the same history as the desktop app (architecture D7).
+`--no-history` skips one command. Read it with:
+
+```bash
+qryvanta-cli history list --search Orders --from 2026-12-01
+```
+
+```bash
+qryvanta-cli history show <id> --format json
+```
+
+```bash
+qryvanta-cli history delete <id>
+```
+
+- **list:** shows the newest sessions first. It filters by `--search` (SQL text, title or note),
+  `--conn` (name or ID), `--outcome`, `--kind run|debug`, `--from` and `--to` (days, included),
+  and is capped by `--limit` (50).
+- **show:** prints a session as it was recorded: its SQL; its runs (outcome, rows, policy, result
+  sets, messages); and its diagnosis (findings with their evidence, probe results).
+- **delete:** removes one session.
+- **`diagnose --format json`:** has `session`, the ID it was recorded as.
+- **Exit codes:**
+  - `0`: success;
+  - `1`: a session is not found, or the history is off or unavailable;
+  - `2`: usage error.
+
 ## Comparing results from the CLI
 
 `qryvanta-cli compare` runs two queries on one connection, under read-only mode and the limits

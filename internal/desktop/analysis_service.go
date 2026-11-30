@@ -160,7 +160,8 @@ func (s *AnalysisService) Structure(ctx context.Context, sql string) QueryStruct
 // plan is "estimated" (compile sql for its plan, without running it), "actual" or empty (no
 // plan). "actual" uses the plans of the query run planRunID ("Include actual plan"), waiting for
 // it to end; it never runs the query itself, and falls back to an estimated plan when that run
-// gave no plan for exactly sql.
+// gave no plan for exactly sql. planRunID, when given, is also the history session the
+// diagnosis is recorded in (with that run); without it, the session is runID.
 func (s *AnalysisService) Diagnose(ctx context.Context, runID, sql, connectionID, database, plan, planRunID string) Analysis {
 	opts := app.DiagnoseOptions{
 		Target: app.AnalysisTarget{ConnectionID: connectionID, Database: database},
@@ -171,6 +172,12 @@ func (s *AnalysisService) Diagnose(ctx context.Context, runID, sql, connectionID
 			}
 			s.emit(DiagnosisEvent{RunID: runID, Step: e.Step, Status: e.Status, Reason: e.Reason, Findings: n})
 		},
+	}
+	// The diagnosis is a debugging session in the history: with the query run Execute with
+	// debugging started (planRunID), it shares that run's session.
+	opts.SessionID = runID
+	if planRunID != "" {
+		opts.SessionID = planRunID
 	}
 	switch executor.PlanMode(plan) {
 	case executor.PlanEstimated:

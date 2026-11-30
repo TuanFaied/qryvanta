@@ -17,6 +17,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
 	"github.com/TuanFaied/qryvanta/internal/parser"
 	"github.com/TuanFaied/qryvanta/internal/security"
+	"github.com/TuanFaied/qryvanta/internal/session"
 )
 
 // Probes (architecture decision D4): generated read-only queries that measure what a finding
@@ -51,6 +52,11 @@ type analysisRecord struct {
 	// the row-count overlay.
 	result *parser.Result
 	plans  []analyzer.PlanDoc
+	// sessionID is the debugging session this analysis is recorded as ("" for none), started
+	// when it began, and snapshot its diagnosis as last recorded.
+	sessionID string
+	started   time.Time
+	snapshot  session.Diagnosis
 }
 
 // analysisStore keeps the most recent analyses.
@@ -78,6 +84,9 @@ func (s *analysisStore) get(id string) *analysisRecord {
 	}
 	return nil
 }
+
+// NewID returns a new random ID for a run or a session.
+func NewID() string { return newID() }
 
 func newID() string {
 	b := make([]byte, 8)
@@ -205,6 +214,7 @@ func (c *Core) RunProbesNotify(ctx context.Context, analysisID string, probeIDs 
 	rec.runs = append(rec.runs, run)
 	rec.partial = nil
 	c.analyses.mu.Unlock()
+	c.recordProbeRun(ctx, rec, run)
 	failed := 0
 	for _, r := range results {
 		if r.Error != "" {

@@ -16,11 +16,12 @@ import { ConfirmWritesDialog } from "@/features/execution/ConfirmWritesDialog";
 import { useExecution } from "@/features/execution/useExecution";
 import { DatabaseSelector } from "@/features/explorer/DatabaseSelector";
 import { ExplorerPanel } from "@/features/explorer/ExplorerPanel";
+import { HistoryPanel } from "@/features/history/HistoryPanel";
 import { SchemaTree } from "@/features/explorer/SchemaTree";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { BottomPanel, type OutputTab } from "@/features/workspace/BottomPanel";
 import { WelcomePage } from "@/features/workspace/WelcomePage";
-import { backend, type AppInfo, type Config, type ParserStatus, type SaveResult, type Theme } from "@/services/backend";
+import { backend, type AppInfo, type Config, type ParserStatus, type SaveResult, type SessionRecord, type Theme } from "@/services/backend";
 import { useConnectionStore } from "@/stores/connection-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useAnalysisStore } from "@/stores/analysis-store";
@@ -187,6 +188,41 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
   // Syntax errors of the active tab, for the status bar (only when current for its text).
   const activeTab = useEditorStore((s) => s.tabs.find((t) => t.id === s.activeId) ?? null);
   const allTabs = useEditorStore((s) => s.tabs);
+  // The side panel shows the explorer or the history of runs and debugging sessions.
+  const [sideView, setSideView] = useState<"explorer" | "history">("explorer");
+  // The history list refreshes when a run finishes or a diagnosis (or its probes) completes.
+  const finishedRuns = useExecutionStore((s) => Object.values(s.runs).filter((r) => r.status === "finished").map((r) => r.runId).join(","));
+  const diagnosisState = useAnalysisStore((s) => `${s.result?.id ?? ""}:${s.probes.results.length}`);
+  const historyRefresh = `${finishedRuns}|${diagnosisState}`;
+  // Rerun: the session's SQL in a new tab on its connection and database, run once it is shown.
+  const [pendingRerun, setPendingRerun] = useState<string | null>(null);
+  const rerun = (s: SessionRecord) => {
+    const known = conn.connections.some((c) => c.profile.id === s.connectionId);
+    const id = useEditorStore.getState().newTab({
+      title: s.title || "Rerun",
+      content: s.sql,
+      connectionId: known ? s.connectionId : null,
+      database: known ? s.database || null : null,
+    });
+    setPendingRerun(id);
+  };
+  useEffect(() => {
+    if (!pendingRerun || activeTab?.id !== pendingRerun) return;
+    // Execute reads the editor's text: wait until the editor shows the new tab (the editor itself
+    // loads lazily when this is the first tab), for up to 5 seconds.
+    const sql = activeTab.content;
+    let tries = 0;
+    const t = setInterval(() => {
+      tries++;
+      if (editorRef.current?.getRunTarget()?.sql === sql || tries > 50) {
+        clearInterval(t);
+        setPendingRerun(null);
+        if (tries <= 50) exec.execute();
+      }
+    }, 100);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRerun, activeTab?.id]);
   // The history database: the status bar warns when it is enabled but unavailable.
   const historyStatus = useHistoryStore((s) => s.status);
   useEffect(() => {
@@ -235,7 +271,8 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
     // run did not start, for example waiting for a confirmation) an estimated plan, which runs
     // nothing. Without a connection the plan step is skipped.
     const actual = runId !== null && useExecutionStore.getState().includeActualPlan;
-    void useAnalysisStore.getState().diagnose(target, actual ? { mode: "actual", runId } : { mode: "estimated" });
+    // The run (when it started) and the diagnosis are one debugging session in the history.
+    void useAnalysisStore.getState().diagnose(target, actual ? { mode: "actual", runId } : { mode: "estimated", runId: runId ?? undefined });
   };
   const stopAll = () => {
     exec.stop();
@@ -311,20 +348,46 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
           collapsedSize={0}
           onResize={trackVisibility("explorer")}
         >
-          <ExplorerPanel
-            connections={conn.connections}
-            activeId={conn.activeId}
-            connectingId={conn.connectingId}
-            loading={conn.status === "loading"}
-            loadError={conn.loadError}
-            onRefresh={refresh}
-            onNew={dialog.openNew}
-            onEdit={dialog.openEdit}
-            onDelete={dialog.confirmDelete}
-            onConnect={connect}
-            onDisconnect={disconnect}
-            renderSchema={(id, filter) => <SchemaTree connectionId={id} filter={filter} />}
-          />
+          <div className="flex h-full flex-col bg-panel">
+            <div role="tablist" aria-label="Side panel" className="flex shrink-0 gap-1 border-b px-2 pt-1">
+              {(["explorer", "history"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={sideView === v}
+                  onClick={() => setSideView(v)}
+                  className={
+                    sideView === v
+                      ? "border-b-2 border-primary px-2 pb-1 text-xs text-foreground"
+                      : "border-b-2 border-transparent px-2 pb-1 text-xs text-muted-foreground hover:text-foreground"
+                  }
+                >
+                  {v === "explorer" ? "Explorer" : "History"}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1">
+              {sideView === "history" ? (
+                <HistoryPanel onRerun={rerun} refreshKey={historyRefresh} />
+              ) : (
+                <ExplorerPanel
+                  connections={conn.connections}
+                  activeId={conn.activeId}
+                  connectingId={conn.connectingId}
+                  loading={conn.status === "loading"}
+                  loadError={conn.loadError}
+                  onRefresh={refresh}
+                  onNew={dialog.openNew}
+                  onEdit={dialog.openEdit}
+                  onDelete={dialog.confirmDelete}
+                  onConnect={connect}
+                  onDisconnect={disconnect}
+                  renderSchema={(id, filter) => <SchemaTree connectionId={id} filter={filter} />}
+                />
+              )}
+            </div>
+          </div>
         </ResizablePanel>
         <ResizableHandle />
 

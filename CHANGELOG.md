@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Debugging sessions and query history (architecture D7):
+  - **Runs:** every run is recorded, from the desktop app and from the CLI's `run` and `plan`. A
+    run keeps its SQL, connection, database, policy and limits, outcome, timings, row counts,
+    result-set shapes, messages and plans.
+  - **Debugging sessions:** every Execute with debugging (and `diagnose`) is recorded as one, with
+    its run, its findings and evidence, the probes' results, its plans and the query structure
+    with its row counts. Approved probes update it.
+  - **The History panel** (next to the explorer):
+    - search by SQL text, connection, outcome and date;
+    - open a session read-only, exactly as recorded, with nothing recomputed;
+    - give it a title and a note;
+    - rerun its SQL in a new tab;
+    - delete single entries.
+    - When history is off or unavailable, queries still run and the panel says why it is empty.
+  - **CLI:** `qryvanta-cli history list|show <id>|delete <id>` (`--format text|json`), sharing the
+    desktop app's history. `--no-history` skips one `run`, `plan` or `diagnose`.
+
 - A local history database (architecture D7): `history.db` next to `config.json`. It uses SQLite
   through `modernc.org/sqlite`, so the build still needs no cgo.
   - **Schema:** versioned migrations embedded in the binary, each applied in a transaction at
