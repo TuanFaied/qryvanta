@@ -21,6 +21,10 @@
             "length": 10,
             "line": 3,
             "column": 8
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
           }
         },
         {
@@ -79,6 +83,10 @@
             "length": 10,
             "line": 5,
             "column": 13
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
           }
         },
         {

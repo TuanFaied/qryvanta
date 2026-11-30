@@ -21,7 +21,12 @@
             "length": 16,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "OrderLines"
+          },
+          "alias": "l"
         },
         {
           "id": "n2",
@@ -32,7 +37,12 @@
             "length": 12,
             "line": 4,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Prices"
+          },
+          "alias": "p"
         },
         {
           "id": "n3",

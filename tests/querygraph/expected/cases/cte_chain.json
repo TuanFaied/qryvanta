@@ -46,7 +46,11 @@
             "line": 3,
             "column": 50
           },
-          "parent": "n1"
+          "parent": "n1",
+          "object": {
+            "schema": "dbo",
+            "name": "Payments"
+          }
         },
         {
           "id": "n4",
@@ -121,7 +125,12 @@
             "length": 15,
             "line": 7,
             "column": 20
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Customers"
+          },
+          "alias": "c"
         },
         {
           "id": "n10",

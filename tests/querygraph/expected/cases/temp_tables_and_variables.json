@@ -21,7 +21,11 @@
             "length": 7,
             "line": 3,
             "column": 15
-          }
+          },
+          "object": {
+            "name": "#work"
+          },
+          "alias": "w"
         },
         {
           "id": "n2",
@@ -32,7 +36,11 @@
             "length": 10,
             "line": 3,
             "column": 28
-          }
+          },
+          "object": {
+            "name": "##shared"
+          },
+          "alias": "s"
         },
         {
           "id": "n3",

@@ -34,7 +34,11 @@
             "line": 5,
             "column": 10
           },
-          "parent": "n1"
+          "parent": "n1",
+          "object": {
+            "schema": "dbo",
+            "name": "OrderItems"
+          }
         },
         {
           "id": "n3",

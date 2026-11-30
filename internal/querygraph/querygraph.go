@@ -103,6 +103,10 @@ type Node struct {
 	Recursive bool `json:"recursive,omitempty"`
 	// Unsupported is the ScriptDom class of an opaque node.
 	Unsupported string `json:"unsupported,omitempty"`
+	// Object is a table source's name as written (schema and name; no schema when omitted), and
+	// Alias its alias, so measurements of a table can be placed on its source.
+	Object *parser.ObjectName `json:"object,omitempty"`
+	Alias  string             `json:"alias,omitempty"`
 }
 
 // Edge connects two nodes in the direction rows flow.
@@ -483,11 +487,11 @@ func (b *builder) source(s *parser.Source, parent string, outer []string) (strin
 		return g, aliasNames(s)
 	case parser.SourceTable:
 		if s.Cte && s.Name != nil {
-			n := b.add(Node{Kind: KindCteRef, Label: b.sourceLabel(s), Span: s.Span, Parent: parent})
+			n := b.add(Node{Kind: KindCteRef, Label: b.sourceLabel(s), Span: s.Span, Parent: parent, Alias: s.Alias})
 			b.edge(b.ctes[strings.ToLower(s.Name.Name)], n, EdgeRows)
 			return n, aliasNames(s)
 		}
-		return b.add(Node{Kind: KindTable, Label: b.sourceLabel(s), Span: s.Span, Parent: parent}), aliasNames(s)
+		return b.add(Node{Kind: KindTable, Label: b.sourceLabel(s), Span: s.Span, Parent: parent, Object: s.Name, Alias: s.Alias}), aliasNames(s)
 	case parser.SourceFunction:
 		n := b.add(Node{Kind: KindFunction, Label: b.sourceLabel(s), Detail: b.text(s.Span), Span: s.Span, Parent: parent})
 		b.subqueries(n, parent, outer, s.Args...)

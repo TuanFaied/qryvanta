@@ -21,7 +21,12 @@
             "length": 15,
             "line": 2,
             "column": 22
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Digits"
+          },
+          "alias": "d"
         },
         {
           "id": "n2",
@@ -32,7 +37,12 @@
             "length": 15,
             "line": 2,
             "column": 49
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Months"
+          },
+          "alias": "m"
         },
         {
           "id": "n3",

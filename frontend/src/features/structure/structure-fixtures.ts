@@ -1,4 +1,4 @@
-import type { StructureNode, StructureStatement } from "@/services/backend";
+import type { RowCountOverlay, StructureNode, StructureStatement } from "@/services/backend";
 
 /** Test fixtures for the Structure view: two small statements with spans into SQL. */
 
@@ -57,3 +57,35 @@ export const subqueryStatement: StructureStatement = {
     { from: "n6", to: "n7", kind: "rows" },
   ],
 } as StructureStatement;
+
+/** Row counts of joinStatement: a probe counts a, the actual plan counts the join and the output,
+ * the select list has an estimate, b and the filter are unavailable, and the join drops rows. */
+export const joinCounts: RowCountOverlay = {
+  statements: [
+    {
+      batch: 0,
+      span: { offset: 0, length: SQL.length, line: 1, column: 1 },
+      steps: [
+        { node: "n1", out: { rows: 12, source: "probe", detail: "Probe p1: a has 12 rows (measured)." }, changes: [] },
+        { node: "n2", out: { rows: null, detail: "Unavailable: no probe or plan operator measures this step." }, changes: [] },
+        {
+          node: "n3",
+          out: { rows: 9, source: "actual", detail: "Actual plan: Nested Loops (node 1), 9 rows." },
+          changes: [
+            {
+              kind: "dropped",
+              label: "−3 a rows",
+              rows: 3,
+              source: "probe",
+              detail: "Probe p1: 3 of 12 a rows have no match.",
+              findings: [{ ruleId: "QRY-JOIN-005", title: "INNER JOIN drops rows", span: spanOf("b.id = a.id") }],
+            },
+          ],
+        },
+        { node: "n4", out: { rows: null, detail: "Unavailable: no probe or plan operator measures this step." }, changes: [] },
+        { node: "n5", out: { rows: 8.5, source: "estimated", detail: "Estimated plan: Compute Scalar (node 0), 8.5 rows." }, changes: [] },
+        { node: "n6", out: { rows: 1, source: "actual", detail: "Actual plan: root, 1 row." }, changes: [] },
+      ],
+    },
+  ],
+} as unknown as RowCountOverlay;

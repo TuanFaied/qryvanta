@@ -21,6 +21,10 @@
             "length": 9,
             "line": 2,
             "column": 7
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Stock"
           }
         },
         {

@@ -46,7 +46,8 @@
             "length": 13,
             "line": 3,
             "column": 15
-          }
+          },
+          "alias": "cte"
         },
         {
           "id": "n4",
@@ -57,7 +58,12 @@
             "length": 18,
             "line": 3,
             "column": 34
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "real"
         },
         {
           "id": "n5",

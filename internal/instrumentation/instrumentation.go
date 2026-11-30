@@ -39,6 +39,9 @@ type Probe struct {
 	measurement diagnostics.Measurement
 }
 
+// Measurement is what the probe measures (the row-count overlay places its result with it).
+func (p Probe) Measurement() diagnostics.Measurement { return p.measurement }
+
 // Plan generates the probes for findings, one per distinct measurement, in finding order. Probes
 // after the first maxProbes are marked OverBudget. A measurement whose names cannot be quoted is
 // skipped.

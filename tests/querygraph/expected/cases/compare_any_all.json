@@ -21,6 +21,10 @@
             "length": 12,
             "line": 2,
             "column": 15
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Products"
           }
         },
         {
@@ -57,7 +61,11 @@
             "line": 3,
             "column": 38
           },
-          "parent": "n3"
+          "parent": "n3",
+          "object": {
+            "schema": "dbo",
+            "name": "Discounts"
+          }
         },
         {
           "id": "n5",
@@ -94,7 +102,11 @@
             "line": 3,
             "column": 87
           },
-          "parent": "n6"
+          "parent": "n6",
+          "object": {
+            "schema": "dbo",
+            "name": "Promotions"
+          }
         },
         {
           "id": "n8",

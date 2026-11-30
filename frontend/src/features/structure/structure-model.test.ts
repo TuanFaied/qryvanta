@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "@/services/backend";
-import { joinStatement, spanOf, subqueryStatement } from "./structure-fixtures";
-import { findingsByNode, layoutStructure, nodeAt, offsetOf, statementAt, visibleFindings, visibleId } from "./structure-model";
+import { joinCounts, joinStatement, spanOf, subqueryStatement } from "./structure-fixtures";
+import { countsOf, countText, edgeLabel, findingsByNode, layoutStructure, nodeAt, offsetOf, statementAt, visibleFindings, visibleId } from "./structure-model";
 
 const finding = (ruleId: string, span: ReturnType<typeof spanOf>, extra: Partial<Finding> = {}): Finding =>
   ({ ruleId, title: ruleId, severity: "high", classification: "confirmed", explanation: "", span, evidence: [], ...extra }) as Finding;
@@ -80,5 +80,35 @@ describe("findingsByNode", () => {
     const byNode = findingsByNode(subqueryStatement, [inner]);
     expect([...byNode.keys()]).toEqual(["n4"]);
     expect([...visibleFindings(subqueryStatement, byNode, new Set(["n3"])).keys()]).toEqual(["n3"]);
+  });
+});
+
+describe("row counts", () => {
+  it("labels each count with its source, and nothing measured as unavailable", () => {
+    const counts = countsOf(joinCounts, joinStatement);
+    expect(countText(counts.get("n1")?.out)).toEqual({ text: "12 rows · probe", edge: "12", kind: "probe" });
+    expect(countText(counts.get("n3")?.out)).toEqual({ text: "9 rows · actual", edge: "9", kind: "actual" });
+    expect(countText(counts.get("n5")?.out)).toEqual({ text: "~8.5 rows · estimate", edge: "~8.5 est.", kind: "estimated" });
+    expect(countText(counts.get("n6")?.out).text).toBe("1 row · actual");
+    // Unavailable is never shown as a number, not even 0.
+    expect(countText(counts.get("n2")?.out)).toEqual({ text: "rows unavailable", edge: null, kind: "unavailable" });
+    expect(countText(undefined).kind).toBe("unavailable");
+    expect(countText({ rows: 0, source: "actual", detail: "" } as never).text).toBe("0 rows · actual");
+    expect(countText({ rows: 12345, source: "probe", detail: "" } as never).text).toBe("12,345 rows · probe");
+  });
+
+  it("matches the overlay to its statement by batch and span", () => {
+    expect(countsOf(joinCounts, joinStatement).size).toBe(6);
+    expect(countsOf(joinCounts, { ...joinStatement, batch: 1 }).size).toBe(0);
+    expect(countsOf(null, joinStatement).size).toBe(0);
+  });
+
+  it("labels rows edges with the rows of the step they leave", () => {
+    const counts = countsOf(joinCounts, joinStatement);
+    const labels = layoutStructure(joinStatement, new Set()).edges.map((e) => edgeLabel(e, counts));
+    // n1→n3 (12 probe), n2→n3 (unavailable: no label, never 0), n3→n4 (9), n4→n5 (unavailable), n5→n6 (~8.5 est.)
+    expect(labels).toEqual(["12", null, "9", null, "~8.5 est."]);
+    expect(edgeLabel({ id: "x", source: "n1", target: "n2", kind: "subquery" }, counts)).toBeNull();
+    expect(edgeLabel({ id: "x", source: "n1", target: "n2", kind: "rows" }, null)).toBeNull();
   });
 });

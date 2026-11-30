@@ -21,7 +21,12 @@
             "length": 18,
             "line": 5,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Customers"
+          },
+          "alias": "c"
         },
         {
           "id": "n2",
@@ -32,7 +37,12 @@
             "length": 15,
             "line": 6,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n3",
@@ -56,7 +66,12 @@
             "length": 20,
             "line": 7,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "OrderItems"
+          },
+          "alias": "oi"
         },
         {
           "id": "n5",
@@ -80,7 +95,12 @@
             "length": 17,
             "line": 8,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Payments"
+          },
+          "alias": "p"
         },
         {
           "id": "n7",

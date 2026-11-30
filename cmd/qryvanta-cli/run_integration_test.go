@@ -232,3 +232,38 @@ func TestDiagnoseWithPlanAgainstFixtures(t *testing.T) {
 		}
 	}
 }
+
+// TestDiagnoseRowCountsAgainstFixtures: the JSON lists every logical step of sample 01 with its
+// rows and their source, and the 3 employees the join drops.
+func TestDiagnoseRowCountsAgainstFixtures(t *testing.T) {
+	opts := fixtureOptions(t)
+	file := filepath.Join("..", "..", "tests", "sample_queries", "01_employees_without_department.buggy.sql")
+	var out, errOut bytes.Buffer
+	err := cmdDiagnose(context.Background(), []string{"--conn", "fixtures", "--file", file, "--format", "json", "--probes", "all",
+		"--plan", "actual", "--fail-on", "critical"}, opts, &out, &errOut)
+	if code := report(err, &bytes.Buffer{}, &errOut); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	var res diagnoseResult
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.RowCounts) != 1 || len(res.RowCounts[0].Steps) < 4 {
+		t.Fatalf("rowCounts = %+v", res.RowCounts)
+	}
+	var join *rowCountStepJSON
+	for i, s := range res.RowCounts[0].Steps {
+		if s.Kind == "join" {
+			join = &res.RowCounts[0].Steps[i]
+		}
+		if !s.Out.Available() && s.Out.Source != "" {
+			t.Fatalf("step %s: an unavailable count with a source: %+v", s.Node, s.Out)
+		}
+	}
+	if join == nil || len(join.Changes) == 0 || join.Changes[0].Label != "−3 dbo.Employees rows" || join.Changes[0].Source != "probe" {
+		t.Fatalf("join = %+v", join)
+	}
+	if !strings.Contains(out.String(), `"source": "actual"`) || !strings.Contains(out.String(), `"rows": null`) {
+		t.Fatalf("the JSON should hold actual-plan counts and unavailable (null) ones:\n%s", out.String())
+	}
+}

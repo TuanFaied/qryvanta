@@ -4,10 +4,24 @@ import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FitView, useColorMode } from "@/features/plan/PlanDiagram";
 import { cn } from "@/lib/utils";
-import { backend, Severity, type Finding, type QueryStructure, type StructureNode, type StructureStatement } from "@/services/backend";
+import {
+  backend,
+  Severity,
+  type Finding,
+  type QueryStructure,
+  type RowChange,
+  type RowCountOverlay,
+  type RowCountStep,
+  type Span,
+  type StructureNode,
+  type StructureStatement,
+} from "@/services/backend";
 import { editorPosition, type AnalysisTarget } from "@/stores/analysis-store";
 import { useCursorStore } from "@/stores/cursor-store";
 import {
+  countsOf,
+  countText,
+  edgeLabel,
   findingsByNode,
   kindLabel,
   layoutStructure,
@@ -23,10 +37,63 @@ interface ViewState {
   selected: string | null;
   findings: Map<string, Finding[]>;
   toggle: (id: string) => void;
+  /** Row counts by node; null before the analysis has an overlay. */
+  counts: Map<string, RowCountStep> | null;
+  /** Selects a finding's span in the editor. */
+  revealFinding: (span: Span) => void;
 }
 
-// Selection, badges and collapsing reach the nodes through context, so they never re-lay out.
-const ViewContext = createContext<ViewState>({ selected: null, findings: new Map(), toggle: () => {} });
+// Selection, badges, counts and collapsing reach the nodes through context, so they never re-lay out.
+const ViewContext = createContext<ViewState>({ selected: null, findings: new Map(), toggle: () => {}, counts: null, revealFinding: () => {} });
+
+const countClass: Record<string, string> = {
+  probe: "text-foreground",
+  actual: "text-foreground",
+  estimated: "italic text-muted-foreground",
+  unavailable: "text-muted-foreground/70",
+};
+
+function RowCountLabel({ id }: { id: string }) {
+  const { counts } = useContext(ViewContext);
+  if (!counts) return null;
+  const step = counts.get(id);
+  const c = countText(step?.out);
+  return (
+    <span className={cn("shrink-0 normal-case", countClass[c.kind])} title={step?.out.detail || "Unavailable: nothing measured this step."} data-count={c.kind}>
+      {c.text}
+    </span>
+  );
+}
+
+function ChangeChips({ changes }: { changes: RowChange[] }) {
+  const { revealFinding } = useContext(ViewContext);
+  return (
+    <span className="flex min-w-0 gap-1 overflow-hidden">
+      {changes.map((c, i) => {
+        const findings = c.findings ?? [];
+        const title = [c.detail, ...findings.map((f) => `${f.ruleId}: ${f.title}`)].join("\n");
+        return (
+          <button
+            key={i}
+            type="button"
+            title={title}
+            aria-label={`${c.label}, explained by ${findings.map((f) => f.ruleId).join(", ") || "a probe"}`}
+            className={cn(
+              "nodrag truncate rounded-sm px-1 text-[10px] font-semibold",
+              c.kind === "multiplied" ? "bg-warning/15 text-warning" : "bg-destructive/15 text-destructive",
+            )}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (findings[0]) revealFinding(findings[0].span);
+            }}
+          >
+            {c.label}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
 
 interface StepData extends Record<string, unknown> {
   node: StructureNode;
@@ -81,8 +148,9 @@ function Toggle({ id, expanded, label }: { id: string; expanded: boolean; label:
 }
 
 const StepNode = memo(function StepNode({ id, data }: NodeProps<Node<StepData>>) {
-  const { selected, findings } = useContext(ViewContext);
+  const { selected, findings, counts } = useContext(ViewContext);
   const { node, expanded, hidden } = data;
+  const changes = counts?.get(id)?.changes ?? [];
   const isSelected = selected === id;
   const badge = <FindingBadge findings={findings.get(id) ?? []} />;
   const flags = [node.correlated && "correlated", node.recursive && "recursive"].filter(Boolean) as string[];
@@ -132,10 +200,15 @@ const StepNode = memo(function StepNode({ id, data }: NodeProps<Node<StepData>>)
           </span>
         ))}
         {badge}
+        <RowCountLabel id={id} />
       </div>
       <span className="truncate font-semibold leading-tight">{node.label}</span>
-      {(node.detail || hidden > 0) && (
-        <span className="truncate font-mono text-[10px] text-muted-foreground">{hidden > 0 ? `${hidden} steps inside` : node.detail}</span>
+      {changes.length > 0 ? (
+        <ChangeChips changes={changes} />
+      ) : (
+        (node.detail || hidden > 0) && (
+          <span className="truncate font-mono text-[10px] text-muted-foreground">{hidden > 0 ? `${hidden} steps inside` : node.detail}</span>
+        )
       )}
       <Handle type="source" position={Position.Bottom} className="!size-1.5 !border-0 !bg-muted-foreground" />
     </div>
@@ -148,10 +221,12 @@ interface DiagramProps {
   statement: StructureStatement;
   selected: string | null;
   findings: Finding[];
+  counts: Map<string, RowCountStep> | null;
   onSelect: (node: StructureNode) => void;
+  onRevealFinding: (span: Span) => void;
 }
 
-function StructureDiagram({ statement, selected, findings, onSelect }: DiagramProps) {
+function StructureDiagram({ statement, selected, findings, counts, onSelect, onRevealFinding }: DiagramProps) {
   const colorMode = useColorMode();
   const container = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -171,16 +246,22 @@ function StructureDiagram({ statement, selected, findings, onSelect }: DiagramPr
       connectable: false,
       zIndex: n.expanded ? 0 : 1,
     }));
-    const edges: Edge[] = layout.edges.map((e) => ({
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      style: e.kind === "subquery" ? { strokeDasharray: "4 3" } : undefined,
-      focusable: false,
-      zIndex: 2,
-    }));
+    const edges: Edge[] = layout.edges.map((e) => {
+      // Rows flow along the edge: the count of the step it leaves.
+      const label = edgeLabel(e, counts);
+      return {
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: label ?? undefined,
+        labelStyle: { fontSize: 10, fontStyle: label?.startsWith("~") ? "italic" : undefined },
+        style: e.kind === "subquery" ? { strokeDasharray: "4 3" } : undefined,
+        focusable: false,
+        zIndex: 2,
+      };
+    });
     return { nodes, edges };
-  }, [statement, collapsed]);
+  }, [statement, collapsed, counts]);
 
   const byNode = useMemo(() => findingsByNode(statement, findings), [statement, findings]);
   const view = useMemo<ViewState>(
@@ -194,8 +275,10 @@ function StructureDiagram({ statement, selected, findings, onSelect }: DiagramPr
           else next.add(id);
           return next;
         }),
+      counts,
+      revealFinding: onRevealFinding,
     }),
-    [statement, selected, collapsed, byNode],
+    [statement, selected, collapsed, byNode, counts, onRevealFinding],
   );
 
   return (
@@ -232,6 +315,8 @@ export interface StructureViewProps {
   /** The active editor tab; the cursor follows only while it is the analyzed text. */
   activeTab: { id: string; content: string } | null;
   onRevealRange: (line: number, column: number, length: number) => void;
+  /** Row counts of the analysis's steps (probes, plans), or null before there are any. */
+  rowCounts?: RowCountOverlay | null;
 }
 
 type Load = { state: "loading" } | { state: "done"; data: QueryStructure } | { state: "error"; error: string };
@@ -240,7 +325,7 @@ type Load = { state: "loading" } | { state: "done"; data: QueryStructure } | { s
  * The Structure view: the analyzed SQL's queries as graphs of their logical steps. Selecting a
  * step selects its clause in the editor; moving the cursor in the analyzed text selects the step.
  */
-export function StructureView({ target, findings, activeTab, onRevealRange }: StructureViewProps) {
+export function StructureView({ target, findings, activeTab, onRevealRange, rowCounts = null }: StructureViewProps) {
   const sql = target?.sql ?? null;
   const [load, setLoad] = useState<Load | null>(null);
   const [index, setIndex] = useState(0);
@@ -265,6 +350,7 @@ export function StructureView({ target, findings, activeTab, onRevealRange }: St
   const graph = load?.state === "done" ? load.data.graph : null;
   const statements = graph?.statements ?? [];
   const statement = statements[Math.min(index, statements.length - 1)] ?? null;
+  const counts = useMemo(() => (rowCounts && statement ? countsOf(rowCounts, statement) : null), [rowCounts, statement]);
   // The analyzed text is still in the editor: positions can be mapped both ways.
   const current = !!target && activeTab?.id === target.tabId && activeTab.content === target.tabText;
   const start = target ? offsetOf(target.tabText, target.startLine, target.startColumn) : 0;
@@ -294,12 +380,15 @@ export function StructureView({ target, findings, activeTab, onRevealRange }: St
   if (load.state === "error") return <p className="px-7 pt-0.5 pb-3 text-xs text-destructive">{load.error}</p>;
   if (!load.data.available) return <p className="px-7 pt-0.5 pb-3 text-xs text-muted-foreground">The structure is unavailable: {load.data.reason}</p>;
 
+  const reveal = (span: Span) => {
+    if (!current) return;
+    const at = editorPosition(target, span.line, span.column);
+    revealed.current = start + span.offset;
+    onRevealRange(at.line, at.column, span.length);
+  };
   const select = (n: StructureNode) => {
     setSelected(n.id);
-    if (!current) return;
-    const at = editorPosition(target, n.span.line, n.span.column);
-    revealed.current = start + n.span.offset;
-    onRevealRange(at.line, at.column, n.span.length);
+    reveal(n.span);
   };
 
   return (
@@ -326,9 +415,24 @@ export function StructureView({ target, findings, activeTab, onRevealRange }: St
         {load.data.syntaxErrors > 0 && <span className="text-warning">Batches with syntax errors are not shown.</span>}
         {!current && <span>The text changed since it was analyzed: steps no longer select clauses.</span>}
       </div>
+      {counts && (
+        <p className="px-5 pb-1.5 text-[11px] text-muted-foreground" aria-label="Row count legend">
+          Rows: <span className="text-foreground">12 · probe</span> measured by an approved probe,{" "}
+          <span className="text-foreground">12 · actual</span> from the actual plan,{" "}
+          <span className="italic">~12 · estimate</span> from the estimated plan, rows unavailable where nothing measured the
+          step (never 0).
+        </p>
+      )}
       {statement ? (
         <div className="h-[28rem] rounded-md border">
-          <StructureDiagram statement={statement} selected={selected} findings={findings} onSelect={select} />
+          <StructureDiagram
+            statement={statement}
+            selected={selected}
+            findings={findings}
+            counts={counts}
+            onSelect={select}
+            onRevealFinding={reveal}
+          />
         </div>
       ) : (
         <p className="px-5 text-xs text-muted-foreground">No SELECT, INSERT, UPDATE, DELETE or MERGE statement to show.</p>

@@ -1,4 +1,14 @@
-import type { Finding, Span, StructureEdge, StructureGraph, StructureNode, StructureStatement } from "@/services/backend";
+import type {
+  Finding,
+  RowCount,
+  RowCountOverlay,
+  RowCountStep,
+  Span,
+  StructureEdge,
+  StructureGraph,
+  StructureNode,
+  StructureStatement,
+} from "@/services/backend";
 
 /**
  * Pure helpers for the Structure view: a nested layered layout (subgraphs drawn as boxes around
@@ -292,3 +302,49 @@ export const kindLabel: Record<string, string> = {
 };
 
 export const subKindLabel: Record<string, string> = { cte: "CTE", derived: "Derived table", subquery: "Subquery" };
+
+/** The row counts of a statement's steps, by node; empty without an overlay for it. */
+export function countsOf(overlay: RowCountOverlay | null | undefined, st: StructureStatement): Map<string, RowCountStep> {
+  const out = new Map<string, RowCountStep>();
+  const match = (overlay?.statements ?? []).find(
+    (o) => o.batch === st.batch && o.span.offset === st.span.offset && o.span.length === st.span.length,
+  );
+  for (const step of match?.steps ?? []) out.set(step.node, step);
+  return out;
+}
+
+function formatRows(rows: number): string {
+  const whole = Number.isInteger(rows);
+  return rows.toLocaleString("en-US", { maximumFractionDigits: whole ? 0 : 1 });
+}
+
+export const sourceLabel: Record<string, string> = {
+  probe: "probe",
+  actual: "actual plan",
+  estimated: "estimate",
+};
+
+/**
+ * How a count reads on the graph. Estimates are marked "~" and say so; a step nothing measured
+ * reads "rows unavailable", never a number (D6).
+ */
+export function countText(c: RowCount | undefined): { text: string; edge: string | null; kind: "probe" | "actual" | "estimated" | "unavailable" } {
+  if (!c || c.rows == null) return { text: "rows unavailable", edge: null, kind: "unavailable" };
+  const n = formatRows(c.rows);
+  const unit = c.rows === 1 ? "row" : "rows";
+  switch (c.source) {
+    case "probe":
+      return { text: `${n} ${unit} · probe`, edge: n, kind: "probe" };
+    case "actual":
+      return { text: `${n} ${unit} · actual`, edge: n, kind: "actual" };
+    default:
+      return { text: `~${n} ${unit} · estimate`, edge: `~${n} est.`, kind: "estimated" };
+  }
+}
+
+/** The label of an edge: the rows of the step it leaves (rows edges only); none when unavailable. */
+export function edgeLabel(e: LaidOutEdge, counts: Map<string, RowCountStep> | null): string | null {
+  if (e.kind !== "rows" || !counts) return null;
+  return countText(counts.get(e.source)?.out).edge;
+}
+

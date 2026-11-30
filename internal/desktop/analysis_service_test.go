@@ -141,3 +141,25 @@ func TestAnalysisServiceStructure(t *testing.T) {
 		t.Fatalf("structure = %+v", st)
 	}
 }
+
+func TestAnalysisServiceRowCounts(t *testing.T) {
+	s := testAnalysisService(t, parsertest.Fake{Statements: func(sql string) []parser.Statement {
+		return []parser.Statement{{Kind: parser.StmtSelect, Span: parser.Span{Length: len(sql)}, Query: &parser.Query{
+			Kind: parser.QuerySelect, Span: parser.Span{Length: len(sql)},
+			From: &parser.Source{Kind: parser.SourceTable, Name: &parser.ObjectName{Schema: "dbo", Name: "T"}, Span: parser.Span{Offset: 14, Length: 5}},
+		}}}
+	}})
+	a := s.Analyze(context.Background(), "SELECT * FROM dbo.T", "", "")
+	rc := s.RowCounts(a.ID)
+	if rc.Error != "" || len(rc.Overlay.Statements) != 1 || len(rc.Overlay.Statements[0].Steps) != 2 {
+		t.Fatalf("row counts = %+v", rc)
+	}
+	for _, step := range rc.Overlay.Statements[0].Steps {
+		if step.Out.Available() || !strings.HasPrefix(step.Out.Detail, "Unavailable") {
+			t.Fatalf("without probes or plans a step is unavailable: %+v", step)
+		}
+	}
+	if rc := s.RowCounts("unknown"); rc.Error == "" || rc.Overlay.Statements == nil {
+		t.Fatalf("unknown analysis: %+v", rc)
+	}
+}

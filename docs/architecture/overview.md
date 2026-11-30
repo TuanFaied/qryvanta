@@ -776,6 +776,40 @@ statement of the analyzed SQL as a graph of its logical steps.
 - **Golden tests:** `tests/querygraph` pins the graph JSON of every sample query and every
   parser case. They are built from the parser's golden output, so no sidecar is needed.
 
+**Row counts on the structure (#77).** `internal/rowcount` puts measured rows on the graph's
+steps, so the user sees where rows were dropped or multiplied. `Core.RowCounts(analysisID)`
+builds the overlay from what the analysis kept: its parse, the plans the plan step read (linked),
+its probes and their results, including those of a probe run still in progress.
+
+- **Sources, in order of trust** (`rowcount.Merge`):
+  1. **Probe results.**
+     - The unmatched-rows probe counts the source table's rows and the rows an inner join drops
+       ("−3 dbo.Employees rows").
+     - The rows-per-value probe gives a join's fan-out ("×1.50 (up to 3 per value)").
+     - The BETWEEN-end probe counts the rows a filter misses.
+     - Each lands on the join the measured table feeds (else the join or filter around its
+       finding), and lists the findings it explains.
+  2. **Actual plan rows,** only where an operator maps to a step unambiguously:
+     - the plan root gives the output;
+     - a predicate-free scan run once gives its table source;
+     - the lowest join operator whose subtree reads exactly a join's tables, with every predicate
+       below it mapped into that join's ON, gives the join.
+
+     A WHERE condition pushed below a join, an operator run more than once, a self-join or an
+     input that is not a plain table refuses the mapping.
+  3. **Estimated plan rows,** with the same mapping, always labelled as estimates.
+- **Unavailable:** a step no source measures has no count (`rows: null`) and reads "rows
+  unavailable". It is never 0 and never interpolated from its neighbours (D6).
+- **Desktop:** each step shows its rows and their source ("12 rows · probe", "9 rows · actual",
+  "~9 rows · estimate", "rows unavailable"), with the detail on hover and a legend.
+  - Edges carry the rows of the step they leave.
+  - Changes are chips that select the explaining finding's condition in the editor.
+  - The overlay reloads after an analysis and after a probe run. `AnalysisService.RunProbes`
+    emits `qryvanta:probe` as each probe finishes, so counts appear as probes complete.
+- **CLI:** `qryvanta-cli diagnose --format json` has `rowCounts`: every step of every query
+  statement with its count and source, and its changes. The text output lists the steps that
+  have a count or a change.
+
 ### D9a. Webview hardening (Content-Security-Policy)
 
 The webview loads only Qryvanta's own bundled assets, and it talks to Go through same-origin

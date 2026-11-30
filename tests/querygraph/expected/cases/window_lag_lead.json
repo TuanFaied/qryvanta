@@ -21,6 +21,10 @@
             "length": 12,
             "line": 5,
             "column": 6
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Payments"
           }
         },
         {

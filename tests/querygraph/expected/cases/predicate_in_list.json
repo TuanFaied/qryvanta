@@ -21,6 +21,10 @@
             "length": 10,
             "line": 2,
             "column": 15
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
           }
         },
         {

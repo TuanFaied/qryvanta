@@ -97,7 +97,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 - ✅ Query structure graph (sources → joins → filters → aggregation → output) in logical clause
   order, with collapsible CTE and subquery subgraphs, two-way editor selection and finding badges
   (#76)
-- Row-count overlay from actual plans and probes, marked "unavailable" where not measurable
+- ✅ Row-count overlay from probes, actual plans and estimates (in that order of trust), marked
+  "unavailable" where not measurable; dropped rows and fan-out at joins, live as probes finish, and
+  in `diagnose --format json` (#77)
 - Result comparison: key-based, selected columns, or full row (multiset). Added, removed,
   changed, and duplicate-count differences, with correct handling of NULLs and types
 - Side-by-side viewer

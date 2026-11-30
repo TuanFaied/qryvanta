@@ -38,7 +38,7 @@ export function AnalysisPanel({ activeTab, onAnalyze, onRevealRange }: AnalysisP
     filters: true,
     execution: false,
   });
-  const { target, running, result, error, probes, runProbes, cancelProbes, steps } = useAnalysisStore();
+  const { target, running, result, error, probes, runProbes, cancelProbes, steps, rowCounts } = useAnalysisStore();
   const count = result?.available ? (result.findings ?? []).length : 0;
 
   const body: Partial<Record<SectionId, ReactNode>> = {
@@ -68,6 +68,7 @@ export function AnalysisPanel({ activeTab, onAnalyze, onRevealRange }: AnalysisP
         findings={!running && result?.available ? (result.findings ?? []) : []}
         activeTab={activeTab}
         onRevealRange={onRevealRange}
+        rowCounts={running ? null : rowCounts}
       />
     ),
   };

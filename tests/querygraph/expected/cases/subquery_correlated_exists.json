@@ -21,7 +21,12 @@
             "length": 15,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Customers"
+          },
+          "alias": "c"
         },
         {
           "id": "n2",
@@ -58,7 +63,12 @@
             "line": 4,
             "column": 29
           },
-          "parent": "n3"
+          "parent": "n3",
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n5",
@@ -109,7 +119,12 @@
             "line": 5,
             "column": 33
           },
-          "parent": "n7"
+          "parent": "n7",
+          "object": {
+            "schema": "dbo",
+            "name": "Refunds"
+          },
+          "alias": "r"
         },
         {
           "id": "n9",

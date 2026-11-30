@@ -15,6 +15,7 @@ declare module "@wailsio/runtime" {
             "qryvanta:close-requested": void;
             "qryvanta:diagnosis": desktop$0.DiagnosisEvent;
             "qryvanta:execution": desktop$0.ExecutionEvent;
+            "qryvanta:probe": desktop$0.ProbeEvent;
         }
     }
 }

@@ -21,7 +21,12 @@
             "length": 14,
             "line": 3,
             "column": 6
-          }
+          },
+          "object": {
+            "schema": "dbo",
+            "name": "Products"
+          },
+          "alias": "p"
         },
         {
           "id": "n2",
@@ -57,7 +62,12 @@
             "line": 4,
             "column": 47
           },
-          "parent": "n3"
+          "parent": "n3",
+          "object": {
+            "schema": "dbo",
+            "name": "OrderLines"
+          },
+          "alias": "l"
         },
         {
           "id": "n5",
@@ -95,7 +105,12 @@
             "line": 5,
             "column": 65
           },
-          "parent": "n6"
+          "parent": "n6",
+          "object": {
+            "schema": "dbo",
+            "name": "Orders"
+          },
+          "alias": "o"
         },
         {
           "id": "n8",

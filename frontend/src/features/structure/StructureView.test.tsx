@@ -5,6 +5,7 @@ import type { AnalysisTarget } from "@/stores/analysis-store";
 import { useCursorStore } from "@/stores/cursor-store";
 import { StructureView } from "./StructureView";
 import { joinStatement, spanOf, SQL, subqueryStatement } from "./structure-fixtures";
+import { joinCounts } from "./structure-fixtures";
 
 // The analyzed SQL starts on line 2 of the tab, after a comment.
 const tabText = `-- report\n${SQL}`;
@@ -101,5 +102,38 @@ describe("StructureView", () => {
     vi.spyOn(backend, "queryStructure").mockResolvedValueOnce({ ...structure(), available: false, reason: "sidecar not found" });
     rerender(<StructureView target={{ ...target, sql: "SELECT 2" }} findings={[]} activeTab={activeTab} onRevealRange={vi.fn()} />);
     expect(await screen.findByText(/unavailable: sidecar not found/)).toBeInTheDocument();
+  });
+
+  it("shows each step's rows with their source, and unavailable where nothing measured", async () => {
+    vi.spyOn(backend, "queryStructure").mockResolvedValue(structure(joinStatement));
+    const reveal = vi.fn();
+    render(<StructureView target={target} findings={[]} activeTab={activeTab} onRevealRange={reveal} rowCounts={joinCounts} />);
+    const source = await screen.findByLabelText("a, Table or view");
+    expect(source).toHaveTextContent("12 rows · probe");
+    expect(screen.getByText("12 rows · probe")).toHaveAttribute("title", "Probe p1: a has 12 rows (measured).");
+    expect(screen.getByLabelText("LEFT JOIN, Join")).toHaveTextContent("9 rows · actual");
+    expect(screen.getByLabelText("SELECT 1 column, Select list")).toHaveTextContent("~8.5 rows · estimate");
+    expect(screen.getByText("~8.5 rows · estimate")).toHaveAttribute("data-count", "estimated");
+    for (const label of ["b, Table or view", "WHERE, Filter"]) {
+      expect(screen.getByLabelText(label)).toHaveTextContent("rows unavailable");
+      expect(screen.getByLabelText(label)).not.toHaveTextContent(/0 rows/);
+    }
+    expect(screen.getByLabelText("Row count legend")).toHaveTextContent("never 0");
+
+    // The change at the join links to the finding that explains it.
+    const change = screen.getByRole("button", { name: "−3 a rows, explained by QRY-JOIN-005" });
+    fireEvent.click(change);
+    const on = spanOf("b.id = a.id");
+    expect(reveal).toHaveBeenCalledWith(2, on.column, on.length);
+    // Clicking the change does not select the join step.
+    expect(selected()).toEqual([]);
+  });
+
+  it("shows no counts before the analysis has any", async () => {
+    vi.spyOn(backend, "queryStructure").mockResolvedValue(structure(joinStatement));
+    render(<StructureView target={target} findings={[]} activeTab={activeTab} onRevealRange={vi.fn()} />);
+    await screen.findByLabelText("a, Table or view");
+    expect(screen.queryByText(/rows unavailable|· probe/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Row count legend")).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { backend, type Analysis, type DiagnosisEvent, type ProbeRun } from "@/services/backend";
+import { backend, type Analysis, type DiagnosisEvent, type ProbeRun, type RowCountOverlay, type RowCounts } from "@/services/backend";
 import { editorPosition, useAnalysisStore, type AnalysisTarget } from "./analysis-store";
 
 const s = () => useAnalysisStore.getState();
@@ -28,9 +28,21 @@ const result = (rules = 1): Analysis => ({
   metadata: { checked: false, reason: "", unresolved: [] },
 });
 
+const noCounts = (): RowCounts => ({ error: "", overlay: { statements: [] } });
+
 beforeEach(() => {
   vi.restoreAllMocks();
-  useAnalysisStore.setState({ target: null, running: false, result: null, error: null, steps: null, probes: { running: false, results: [], dismissed: [], error: null } });
+  // Every analysis loads its row counts; there is no backend in tests.
+  vi.spyOn(backend, "rowCounts").mockResolvedValue(noCounts());
+  useAnalysisStore.setState({
+    target: null,
+    running: false,
+    result: null,
+    error: null,
+    steps: null,
+    probes: { running: false, results: [], dismissed: [], error: null },
+    rowCounts: null,
+  });
 });
 
 describe("analysis store", () => {
@@ -217,5 +229,56 @@ describe("Execute with debugging", () => {
     vi.spyOn(backend, "analyze").mockResolvedValue(result());
     await s().analyze(target("SELECT 1"));
     expect(s().steps).toBeNull();
+  });
+});
+
+describe("row counts", () => {
+  const overlay = (rows: number): RowCountOverlay =>
+    ({ statements: [{ batch: 0, span: { offset: 0, length: 8, line: 1, column: 1 }, steps: [{ node: "n1", out: { rows, source: "probe", detail: "" }, changes: [] }]}] }) as unknown as RowCountOverlay;
+
+  it("loads the counts of an analysis when it finishes", async () => {
+    vi.spyOn(backend, "analyze").mockResolvedValue(result());
+    const counts = vi.spyOn(backend, "rowCounts").mockResolvedValue({ error: "", overlay: overlay(12) });
+    await s().analyze(target("SELECT 1"));
+    await vi.waitFor(() => expect(s().rowCounts?.statements?.[0]?.steps?.[0]?.out.rows).toBe(12));
+    expect(counts).toHaveBeenCalledWith("a1");
+  });
+
+  it("reloads them as probes of the current analysis finish, and ignores other analyses", async () => {
+    vi.spyOn(backend, "analyze").mockResolvedValue(result());
+    await s().analyze(target("SELECT 1"));
+    await vi.waitFor(() => expect(s().rowCounts).not.toBeNull()); // the load after the analysis
+    const counts = vi.spyOn(backend, "rowCounts").mockResolvedValue({ error: "", overlay: overlay(3) });
+    counts.mockClear();
+    s().applyProbeEvent({ analysisId: "other", probeId: "p1" });
+    expect(counts).not.toHaveBeenCalled();
+    s().applyProbeEvent({ analysisId: "a1", probeId: "p1" });
+    await vi.waitFor(() => expect(s().rowCounts?.statements?.[0]?.steps?.[0]?.out.rows).toBe(3));
+  });
+
+  it("coalesces reloads asked for while one is running", async () => {
+    vi.spyOn(backend, "analyze").mockResolvedValue(result());
+    await s().analyze(target("SELECT 1"));
+    await vi.waitFor(() => expect(s().rowCounts).not.toBeNull());
+    let release!: () => void;
+    const counts = vi.spyOn(backend, "rowCounts").mockImplementation(
+      () => new Promise((resolve) => (release = () => resolve({ error: "", overlay: overlay(7) }))),
+    );
+    const first = s().refreshRowCounts();
+    void s().refreshRowCounts();
+    void s().refreshRowCounts();
+    release();
+    await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(2));
+    release();
+    await first;
+    expect(s().rowCounts?.statements?.[0]?.steps?.[0]?.out.rows).toBe(7);
+  });
+
+  it("drops counts the backend no longer has, and clears them with a new analysis", async () => {
+    vi.spyOn(backend, "analyze").mockResolvedValue(result());
+    vi.spyOn(backend, "rowCounts").mockResolvedValue({ error: "the analysis is no longer available", overlay: { statements: [] } } as RowCounts);
+    useAnalysisStore.setState({ rowCounts: overlay(1) });
+    await s().analyze(target("SELECT 1"));
+    await vi.waitFor(() => expect(s().rowCounts).toBeNull());
   });
 });

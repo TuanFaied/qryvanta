@@ -166,6 +166,8 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
 
   // Step statuses of Execute with debugging stream in as events.
   useEffect(() => backend.onDiagnosisEvent((e) => useAnalysisStore.getState().applyStep(e)), []);
+  // Row counts on the structure update as each approved probe finishes.
+  useEffect(() => backend.onProbeEvent((e) => useAnalysisStore.getState().applyProbeEvent(e)), []);
 
   // Start the parser in the background and show a warning if it cannot run.
   const [parserStatus, setParserStatus] = useState<ParserStatus | null>(null);
