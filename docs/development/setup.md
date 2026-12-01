@@ -253,6 +253,27 @@ The tests do not change data. There are two exceptions:
 - the read-only session guard tests, which write as `sa` (`QRYVANTA_TEST_MSSQL_ADMIN_PASSWORD`).
   Their writes are rolled back, or restored by the test.
 
+**Lost connections.** With `QRYVANTA_TEST_MSSQL_ADMIN_PASSWORD` set, the lost-connection tests
+kill the reader's sessions as `sa` (part-way through a query, and while idle in the pool). With
+`QRYVANTA_TEST_RESTART_SQLSERVER=1` (CI sets it), one test also kills the fixture SQL Server
+container with `docker compose kill sqlserver` part-way through a query and starts it again; it
+waits until `QryvantaSample` is back before the next test runs. Leave it unset when the server is
+not the Docker fixture.
+
+## Soak test
+
+`tests/soak` (build tag `soak`) runs the core for a few hundred queries, cancellations, parses,
+analyses and parser crashes against the fixture database. It checks that goroutines, sidecar
+processes, pooled connections and memory stay bounded and that shutdown releases them, and prints
+the numbers recorded in [performance.md](performance.md). It needs the same variables as the
+integration tests plus `QRYVANTA_PARSER_PATH`:
+
+```bash
+go test -tags soak -count=1 -v ./tests/soak/
+```
+
+`QRYVANTA_SOAK_RUNS` sets the number of iterations (default 300, about 30 seconds).
+
 ## Trying connections from the CLI
 
 ```bash

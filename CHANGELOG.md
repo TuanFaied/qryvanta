@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Soak test (`go test -tags soak ./tests/soak/`, run in CI): hundreds of queries, cancellations,
+  parses, analyses and parser crashes, checking that goroutines, processes, pooled connections and
+  memory stay bounded and that shutdown releases them. Measured startup time and memory are in
+  [docs/development/performance.md](docs/development/performance.md), with the failure behaviour.
+- An error in one panel no longer blanks the window: each panel and large dialog shows "… stopped
+  working" with *Reload panel*, and the rest keeps working.
+
 - Threat model: [docs/security/threat-model.md](docs/security/threat-model.md) (architecture D10)
   lists the assets, trust boundaries and each threat with its mitigation and tests, or why the
   risk is accepted, and separates hard guarantees from best effort.
@@ -453,6 +460,27 @@ All notable changes to this project are documented here. The format follows
   Code of Conduct, and a CI workflow (Go, frontend, and the Wails desktop build on Windows).
 
 ### Changed
+
+- Error handling and resource usage (#84):
+  - **Lost connections:** a query whose connection is lost (server restart, killed session,
+    network reset) fails with "The connection to the server was lost. Run the query again to
+    reconnect.", and the next run reconnects. Pooled connections the server ended while idle are
+    replaced before a run, so the first run after an outage no longer fails with "Read: EOF";
+    metadata reads retry the same way.
+  - **A server that stops answering:** when the cleanup after a run gets no answer, the
+    connection is discarded and the run says so. The Messages tab no longer says a read-only
+    transaction was rolled back when the session ended first.
+  - **Parser sidecar:** a sidecar that crashed or was killed between requests is replaced
+    without failing the next request (read-only mode used to refuse that query).
+  - **History:** a history file locked by another process at startup is tried again every 30
+    seconds, so history comes back without a restart. Locked and damaged files have clearer
+    messages in the History panel.
+  - **Shutdown:** closing the app cancels running queries, probes and metadata reads, waits at
+    most 5 seconds for them, then closes history, connections (bounded too), the parser and the
+    log. It no longer waits for a running query to finish.
+  - **Wording:** run errors are sentences ("Could not start the read-only session guard: …"),
+    a connect timeout says "The server did not answer within the connect timeout.", and metadata
+    failures say what failed.
 
 - Security review (#83):
   - **Read-only mode refuses an outdated parser sidecar.** The query model is now version 2. A

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDefaultLayout, usePanelRef, type PanelImperativeHandle, type PanelSize } from "react-resizable-panels";
 import { Header } from "@/components/shell/Header";
+import { PanelErrorBoundary } from "@/components/shell/PanelErrorBoundary";
 import { StatusBar } from "@/components/shell/StatusBar";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { AnalysisPanel } from "@/features/analysis/AnalysisPanel";
@@ -368,24 +369,26 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
               ))}
             </div>
             <div className="min-h-0 flex-1">
-              {sideView === "history" ? (
-                <HistoryPanel onRerun={rerun} refreshKey={historyRefresh} />
-              ) : (
-                <ExplorerPanel
-                  connections={conn.connections}
-                  activeId={conn.activeId}
-                  connectingId={conn.connectingId}
-                  loading={conn.status === "loading"}
-                  loadError={conn.loadError}
-                  onRefresh={refresh}
-                  onNew={dialog.openNew}
-                  onEdit={dialog.openEdit}
-                  onDelete={dialog.confirmDelete}
-                  onConnect={connect}
-                  onDisconnect={disconnect}
-                  renderSchema={(id, filter) => <SchemaTree connectionId={id} filter={filter} />}
-                />
-              )}
+              <PanelErrorBoundary name={sideView === "history" ? "The History panel" : "The Explorer"} key={sideView}>
+                {sideView === "history" ? (
+                  <HistoryPanel onRerun={rerun} refreshKey={historyRefresh} />
+                ) : (
+                  <ExplorerPanel
+                    connections={conn.connections}
+                    activeId={conn.activeId}
+                    connectingId={conn.connectingId}
+                    loading={conn.status === "loading"}
+                    loadError={conn.loadError}
+                    onRefresh={refresh}
+                    onNew={dialog.openNew}
+                    onEdit={dialog.openEdit}
+                    onDelete={dialog.confirmDelete}
+                    onConnect={connect}
+                    onDisconnect={disconnect}
+                    renderSchema={(id, filter) => <SchemaTree connectionId={id} filter={filter} />}
+                  />
+                )}
+              </PanelErrorBoundary>
             </div>
           </div>
         </ResizablePanel>
@@ -398,24 +401,26 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
             onLayoutChanged={centerLayout.onLayoutChanged}
           >
             <ResizablePanel id="workspace" minSize={160}>
-              <EditorArea
-                config={config}
-                binding={{ connectionId: activeId, database: currentDatabase }}
-                connectionName={(id) => conn.connections.find((c) => c.profile.id === id)?.profile.name ?? null}
-                onCommand={onEditorCommand}
-                executing={exec.running}
-                runningTabs={exec.runningTabs}
-                editorRef={editorRef}
-                renderWelcome={(actions) => (
-                  <WelcomePage
-                    warnings={info.startupWarnings ?? []}
-                    connectedTo={active && conn.activeServer ? active.profile.name : null}
-                    onNewConnection={dialog.openNew}
-                    onNewQuery={actions.newQuery}
-                    onOpenFile={actions.openFile}
-                  />
-                )}
-              />
+              <PanelErrorBoundary name="The editor">
+                <EditorArea
+                  config={config}
+                  binding={{ connectionId: activeId, database: currentDatabase }}
+                  connectionName={(id) => conn.connections.find((c) => c.profile.id === id)?.profile.name ?? null}
+                  onCommand={onEditorCommand}
+                  executing={exec.running}
+                  runningTabs={exec.runningTabs}
+                  editorRef={editorRef}
+                  renderWelcome={(actions) => (
+                    <WelcomePage
+                      warnings={info.startupWarnings ?? []}
+                      connectedTo={active && conn.activeServer ? active.profile.name : null}
+                      onNewConnection={dialog.openNew}
+                      onNewQuery={actions.newQuery}
+                      onOpenFile={actions.openFile}
+                    />
+                  )}
+                />
+              </PanelErrorBoundary>
             </ResizablePanel>
             <ResizableHandle />
             <ResizablePanel
@@ -427,18 +432,20 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
               collapsedSize={0}
               onResize={trackVisibility("bottom")}
             >
-              <BottomPanel
-                run={exec.run}
-                tab={outputTab}
-                onTabChange={setOutputTab}
-                maxRows={config.execution.maxRows}
-                timeoutSeconds={config.execution.timeoutSeconds}
-                onRevealLine={(line) => editorRef.current?.revealLine(line)}
-                onRevealRange={(line, column, length) => editorRef.current?.selectRange(line, column, length)}
-                onOpenSettings={openSettings}
-                onCompare={() => setComparing(true)}
-                hasComparison={hasComparison}
-              />
+              <PanelErrorBoundary name="The output panel">
+                <BottomPanel
+                  run={exec.run}
+                  tab={outputTab}
+                  onTabChange={setOutputTab}
+                  maxRows={config.execution.maxRows}
+                  timeoutSeconds={config.execution.timeoutSeconds}
+                  onRevealLine={(line) => editorRef.current?.revealLine(line)}
+                  onRevealRange={(line, column, length) => editorRef.current?.selectRange(line, column, length)}
+                  onOpenSettings={openSettings}
+                  onCompare={() => setComparing(true)}
+                  hasComparison={hasComparison}
+                />
+              </PanelErrorBoundary>
             </ResizablePanel>
           </ResizablePanelGroup>
         </ResizablePanel>
@@ -455,38 +462,44 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
           collapsedSize={0}
           onResize={trackVisibility("analysis")}
         >
-          <AnalysisPanel
-            activeTab={activeTab ? { id: activeTab.id, content: activeTab.content } : null}
-            onAnalyze={analyze}
-            onRevealRange={(line, column, length) => editorRef.current?.selectRange(line, column, length)}
-          />
+          <PanelErrorBoundary name="The analysis panel">
+            <AnalysisPanel
+              activeTab={activeTab ? { id: activeTab.id, content: activeTab.content } : null}
+              onAnalyze={analyze}
+              onRevealRange={(line, column, length) => editorRef.current?.selectRange(line, column, length)}
+            />
+          </PanelErrorBoundary>
         </ResizablePanel>
       </ResizablePanelGroup>
 
-      <StatusBar
-        config={config}
-        onOpenSettings={openSettings}
-        connection={
-          active && conn.activeServer
-            ? { name: active.profile.name, server: { ...conn.activeServer, database: currentDatabase ?? conn.activeServer.database } }
-            : null
-        }
-        access={access}
-        onRecheckAccess={() => activeId && currentDatabase && void checkAccess(activeId, currentDatabase, true)}
-        parser={parserStatus}
-        onRecheckParser={checkParser}
-        problems={problems}
-        history={historyStatus}
-        onShowProblems={() => problems[0] && editorRef.current?.revealLine(problems[0].line)}
-      />
+      <PanelErrorBoundary name="The status bar" className="h-auto py-1">
+        <StatusBar
+          config={config}
+          onOpenSettings={openSettings}
+          connection={
+            active && conn.activeServer
+              ? { name: active.profile.name, server: { ...conn.activeServer, database: currentDatabase ?? conn.activeServer.database } }
+              : null
+          }
+          access={access}
+          onRecheckAccess={() => activeId && currentDatabase && void checkAccess(activeId, currentDatabase, true)}
+          parser={parserStatus}
+          onRecheckParser={checkParser}
+          problems={problems}
+          history={historyStatus}
+          onShowProblems={() => problems[0] && editorRef.current?.revealLine(problems[0].line)}
+        />
+      </PanelErrorBoundary>
 
-      <ConnectionDialog
-        open={dialog.open}
-        onOpenChange={(open) => !open && dialog.close()}
-        editing={dialog.editing}
-        onSave={conn.save}
-        onTest={backend.testConnection}
-      />
+      <PanelErrorBoundary name="The connection dialog" variant="overlay">
+        <ConnectionDialog
+          open={dialog.open}
+          onOpenChange={(open) => !open && dialog.close()}
+          editing={dialog.editing}
+          onSave={conn.save}
+          onTest={backend.testConnection}
+        />
+      </PanelErrorBoundary>
       <DeleteConnectionDialog
         target={dialog.deleteTarget}
         onCancel={() => dialog.confirmDelete(null)}
@@ -496,18 +509,20 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
       <ConfirmSyntaxDialog pending={exec.pendingSyntax} onRunAnyway={exec.confirmSyntax} onCancel={exec.cancelSyntax} />
 
       {comparing && activeTab && (
-        <CompareDialog
-          open={comparing}
-          onOpenChange={setComparing}
-          leftTab={activeTab}
-          tabs={allTabs}
-          activeConnectionId={activeId}
-          readOnly={config.execution.readOnly}
-          onCompared={() => {
-            setOutputTab("compare");
-            if (refs.bottom.current?.isCollapsed()) refs.bottom.current.expand();
-          }}
-        />
+        <PanelErrorBoundary name="The comparison dialog" variant="overlay">
+          <CompareDialog
+            open={comparing}
+            onOpenChange={setComparing}
+            leftTab={activeTab}
+            tabs={allTabs}
+            activeConnectionId={activeId}
+            readOnly={config.execution.readOnly}
+            onCompared={() => {
+              setOutputTab("compare");
+              if (refs.bottom.current?.isCollapsed()) refs.bottom.current.expand();
+            }}
+          />
+        </PanelErrorBoundary>
       )}
 
       <ConfirmWritesDialog
@@ -519,15 +534,17 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
         onCancel={exec.cancelPending}
       />
 
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        config={config}
-        info={info}
-        onSave={onSaveConfig}
-        onLoadDefaults={onLoadDefaults}
-        onOpenLogFolder={onOpenLogFolder}
-      />
+      <PanelErrorBoundary name="Settings" variant="overlay">
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          config={config}
+          info={info}
+          onSave={onSaveConfig}
+          onLoadDefaults={onLoadDefaults}
+          onOpenLogFolder={onOpenLogFolder}
+        />
+      </PanelErrorBoundary>
     </div>
   );
 }

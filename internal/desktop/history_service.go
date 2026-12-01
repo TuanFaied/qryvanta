@@ -49,7 +49,7 @@ type HistoryResult struct {
 func (s *HistoryService) Clear(ctx context.Context) HistoryResult {
 	r := HistoryResult{}
 	if err := s.core.ClearHistory(ctx); err != nil {
-		r.Error = err.Error()
+		r.Error = "The history could not be cleared: " + historyError(ctx, s.core, err)
 	}
 	r.Status = s.core.HistoryStatus(ctx)
 	return r
@@ -60,7 +60,7 @@ func (s *HistoryService) MoveAside(ctx context.Context) HistoryResult {
 	r := HistoryResult{}
 	to, err := s.core.MoveHistoryAside()
 	if err != nil {
-		r.Error = err.Error()
+		r.Error = "The history file could not be moved aside: " + historyError(ctx, s.core, err)
 	}
 	r.MovedTo = to
 	r.Status = s.core.HistoryStatus(ctx)
@@ -124,6 +124,12 @@ func historyError(ctx context.Context, core *app.Core, err error) string {
 		if st.Reason != "" {
 			return st.Reason
 		}
+	}
+	switch {
+	case errors.Is(err, storage.ErrLocked):
+		return "The history file is busy: another Qryvanta window or CLI command is writing to it. Try again in a moment."
+	case errors.Is(err, storage.ErrCorrupt):
+		return "The history file is damaged. Settings > History can move it aside and start a new one."
 	}
 	return err.Error()
 }

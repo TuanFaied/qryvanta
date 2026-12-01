@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -209,15 +210,32 @@ func (c *Client) roundTrip(ctx context.Context, req request) (*response, error) 
 	}
 	defer release()
 
-	p, err := c.ensureProcess()
-	if err != nil {
-		return nil, err
+	// A process that died while idle (a crash, or killed) is only noticed when the request is
+	// written or its output closes. Parsing has no side effects, so the request is sent once more
+	// to a new process; a request that itself crashes the parser fails on the second try.
+	for attempt := 1; ; attempt++ {
+		p, err := c.ensureProcess()
+		if err != nil {
+			return nil, err
+		}
+		resp, died, err := c.exchange(ctx, p, req, &released)
+		if !died || attempt == maxAttempts {
+			return resp, err
+		}
+		c.opts.Log.Info("parser sidecar had stopped; sending the request to a new process")
 	}
+}
 
+// maxAttempts is how many processes one request is tried on when they die before answering.
+const maxAttempts = 2
+
+// exchange sends req to p and waits for the response. died reports that the process stopped
+// before answering, so the request can be tried on a new one.
+func (c *Client) exchange(ctx context.Context, p *process, req request, released *bool) (resp *response, died bool, err error) {
 	req.ID = strconv.FormatUint(c.nextID.Add(1), 10)
 	if err := p.send(req); err != nil {
 		c.fail(p, "write request: "+err.Error())
-		return nil, c.unavailable("the parser stopped: " + err.Error())
+		return nil, true, c.unavailable("the parser stopped: " + strings.TrimSuffix(err.Error(), "."))
 	}
 
 	timer := time.NewTimer(c.opts.Timeout)
@@ -226,16 +244,17 @@ func (c *Client) roundTrip(ctx context.Context, req request) (*response, error) 
 	case line, ok := <-p.lines:
 		if !ok {
 			c.fail(p, "exited: "+p.exitReason())
-			return nil, c.unavailable("the parser stopped: " + p.exitReason())
+			return nil, true, c.unavailable("the parser stopped: " + p.exitReason())
 		}
-		return c.decode(p, req.ID, line)
+		resp, err := c.decode(p, req.ID, line)
+		return resp, false, err
 	case <-timer.C:
 		c.fail(p, fmt.Sprintf("no response within %s", c.opts.Timeout))
-		return nil, fmt.Errorf("%w: the parser did not answer within %s", parser.ErrUnavailable, c.opts.Timeout)
+		return nil, false, fmt.Errorf("%w: the parser did not answer within %s", parser.ErrUnavailable, c.opts.Timeout)
 	case <-ctx.Done():
 		// Keep the process: read and discard the response in the background, and only then
 		// let the next request through.
-		released = true
+		*released = true
 		go func() {
 			defer func() { <-c.sem }()
 			drain := time.NewTimer(c.opts.Timeout)
@@ -249,7 +268,7 @@ func (c *Client) roundTrip(ctx context.Context, req request) (*response, error) 
 				c.fail(p, fmt.Sprintf("no response within %s", c.opts.Timeout))
 			}
 		}()
-		return nil, ctx.Err()
+		return nil, false, ctx.Err()
 	}
 }
 

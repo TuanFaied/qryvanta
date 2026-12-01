@@ -9,6 +9,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/app"
 	"github.com/TuanFaied/qryvanta/internal/connection"
 	"github.com/TuanFaied/qryvanta/internal/schema"
+	"github.com/TuanFaied/qryvanta/internal/security"
 )
 
 // metadataTimeout bounds each explorer request so a slow server cannot hang the tree.
@@ -27,7 +28,8 @@ func NewSchemaService(core *app.Core) *SchemaService {
 
 // MetadataError is a failure the explorer shows on the node that failed to load.
 type MetadataError struct {
-	// Code is "not_connected", "not_found", "permission", "cancelled", "timeout" or "server".
+	// Code is "not_connected", "not_found", "permission", "cancelled", "timeout",
+	// "connection_lost" or "server".
 	Code              string `json:"code"`
 	ServerErrorNumber int32  `json:"serverErrorNumber"`
 	Message           string `json:"message"`
@@ -57,6 +59,8 @@ func (s *SchemaService) Databases(ctx context.Context, connectionID string) (Dat
 	if merr != nil {
 		return DatabasesResult{Databases: []schema.Database{}, Error: merr}, nil
 	}
+	ctx, done := s.core.Begin(ctx)
+	defer done()
 	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
 	defer cancel()
 	dbs, err := s.core.Schema().Databases(ctx, db)
@@ -72,6 +76,8 @@ func (s *SchemaService) Objects(ctx context.Context, connectionID, database stri
 	if merr != nil {
 		return ObjectsResult{Objects: []schema.Object{}, Error: merr}, nil
 	}
+	ctx, done := s.core.Begin(ctx)
+	defer done()
 	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
 	defer cancel()
 	objs, err := s.core.Schema().Objects(ctx, db, database)
@@ -87,6 +93,8 @@ func (s *SchemaService) Columns(ctx context.Context, connectionID, database, sch
 	if merr != nil {
 		return ColumnsResult{Columns: []schema.Column{}, Error: merr}, nil
 	}
+	ctx, done := s.core.Begin(ctx)
+	defer done()
 	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
 	defer cancel()
 	cols, err := s.core.Schema().Columns(ctx, db, database, schemaName, object)
@@ -116,6 +124,8 @@ func (s *SchemaService) classify(err error) *MetadataError {
 		return &MetadataError{Code: "cancelled", Message: "Loading was cancelled."}
 	case errors.Is(err, context.DeadlineExceeded):
 		return &MetadataError{Code: "timeout", Message: "The server did not answer within 30 seconds."}
+	case errors.Is(err, connection.ErrConnectionLost):
+		return &MetadataError{Code: "connection_lost", Message: "The connection to the server was lost. Retry to reconnect."}
 	case errors.As(err, &se):
 		code := "server"
 		if permissionErrorNumbers[se.Number] {
@@ -124,6 +134,6 @@ func (s *SchemaService) classify(err error) *MetadataError {
 		return &MetadataError{Code: code, ServerErrorNumber: se.Number, Message: se.Message}
 	default:
 		s.core.Logger().Warn("metadata query failed", "err", err)
-		return &MetadataError{Code: "server", Message: err.Error()}
+		return &MetadataError{Code: "server", Message: "Could not read from the server: " + security.RedactString(err.Error())}
 	}
 }

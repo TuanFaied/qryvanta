@@ -252,6 +252,32 @@ func TestCrashMidRequestRestarts(t *testing.T) {
 	}
 }
 
+// A sidecar that died while idle (killed, or a crash between requests) is only noticed when the
+// next request is written: that request goes to a new process instead of failing (#84).
+func TestProcessKilledWhileIdleIsReplacedWithoutFailingTheNextRequest(t *testing.T) {
+	c := fakeClient(t, "ok", nil)
+	before := pid(t, c)
+	n, err := strconv.Atoi(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proc, err := os.FindProcess(n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := proc.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond) // let it exit
+	res, err := c.Parse(context.Background(), "SELECT 3", parser.Options{})
+	if err != nil || res.Batches[0].Text != "SELECT 3" {
+		t.Fatalf("parse after the process was killed = %+v, %v", res, err)
+	}
+	if pid(t, c) == before {
+		t.Error("expected a new process")
+	}
+}
+
 func TestCancelledCallerKeepsTheProcess(t *testing.T) {
 	c := fakeClient(t, "ok", nil)
 	before := pid(t, c)

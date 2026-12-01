@@ -89,6 +89,10 @@ type Core struct {
 
 	mu  sync.RWMutex
 	cfg config.Config
+
+	life      *lifetime
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // New loads configuration and starts logging.
@@ -168,7 +172,7 @@ func New(opts Options) (*Core, error) {
 		runner = mssql.Executor{}
 	}
 	c := &Core{configPath: path, log: log, cfg: cfg, warnings: warnings, connections: conns, schema: reader, runner: runner,
-		allowWrites: opts.AllowWrites}
+		allowWrites: opts.AllowWrites, life: newLifetime()}
 	c.pool = connection.NewPool(conns, driver, c.openOptions, log.Logger)
 	access := opts.Access
 	if access == nil {
@@ -229,6 +233,8 @@ func (c *Core) ExecutionPolicy() executor.Policy {
 // Result rows are never logged; the SQL text is logged only at debug level when
 // logging.logSqlText is on.
 func (c *Core) Execute(ctx context.Context, connectionID string, req executor.Request, sink executor.Sink) executor.Summary {
+	ctx, done := c.Begin(ctx)
+	defer done()
 	db, err := c.pool.DB(connectionID)
 	if err != nil {
 		return failedSummary("Connect to a server first.")
@@ -440,8 +446,22 @@ func (c *Core) UpdateConfig(cfg config.Config) error {
 
 // Close releases resources. It is safe to call more than once.
 func (c *Core) Close() error {
+	c.closeOnce.Do(func() { c.closeErr = c.close() })
+	return c.closeErr
+}
+
+// close shuts down in order, each step bounded so a server that stopped answering cannot hold
+// the app open: cancel running operations and wait for them (ShutdownTimeout), stop history
+// pruning and close the history database, close the pool (ShutdownTimeout), stop the parser
+// sidecar, and flush and close the log.
+func (c *Core) close() error {
+	start := time.Now()
 	c.log.Info("qryvanta stopping")
 	var errs []error
+	if n := c.life.close(ShutdownTimeout); n > 0 {
+		c.log.Warn("operations still running at shutdown", "count", n, "waited_ms", ShutdownTimeout.Milliseconds())
+		errs = append(errs, fmt.Errorf("%d operations were still running after %s", n, ShutdownTimeout))
+	}
 	if c.hist.stop != nil {
 		close(c.hist.stop)
 		<-c.hist.done
@@ -449,12 +469,22 @@ func (c *Core) Close() error {
 	c.hist.mu.Lock()
 	c.closeHistoryLocked()
 	c.hist.mu.Unlock()
-	if err := c.pool.Close(); err != nil {
-		errs = append(errs, fmt.Errorf("close connections: %w", err))
+
+	closed := make(chan error, 1)
+	go func() { closed <- c.pool.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			errs = append(errs, fmt.Errorf("close connections: %w", err))
+		}
+	case <-time.After(ShutdownTimeout):
+		c.log.Warn("connections did not close in time", "waited_ms", ShutdownTimeout.Milliseconds())
+		errs = append(errs, fmt.Errorf("close connections: still open after %s", ShutdownTimeout))
 	}
 	if err := c.parser.Close(); err != nil {
 		errs = append(errs, fmt.Errorf("close parser: %w", err))
 	}
+	c.log.Info("qryvanta stopped", "elapsed_ms", time.Since(start).Milliseconds())
 	if err := c.log.Close(); err != nil {
 		errs = append(errs, fmt.Errorf("close log: %w", err))
 	}

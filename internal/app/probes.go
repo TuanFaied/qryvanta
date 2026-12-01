@@ -151,6 +151,8 @@ func (c *Core) RunProbes(ctx context.Context, analysisID string, probeIDs []stri
 // RunProbesNotify is RunProbes, calling done (when not nil) with each result as its probe
 // finishes; RowCounts then already counts it. done may be called from several goroutines.
 func (c *Core) RunProbesNotify(ctx context.Context, analysisID string, probeIDs []string, done func(instrumentation.Result)) (ProbeRun, error) {
+	ctx, endOp := c.Begin(ctx)
+	defer endOp()
 	rec := c.analyses.get(analysisID)
 	if rec == nil {
 		return ProbeRun{}, ErrAnalysisNotFound

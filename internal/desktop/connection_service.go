@@ -198,6 +198,8 @@ func (s *ConnectionService) Test(ctx context.Context, in ConnectionInput) (TestC
 		}
 	}
 
+	ctx, done := s.core.Begin(ctx)
+	defer done()
 	res, err := s.core.Pool().TestProfile(ctx, p, password)
 	if err != nil {
 		return TestConnectionResult{Error: classify(err), FieldErrors: map[string]string{}}, nil
@@ -208,6 +210,8 @@ func (s *ConnectionService) Test(ctx context.Context, in ConnectionInput) (TestC
 // CheckWriteAccess reports whether the login of a connected profile could modify data in
 // database. The UI calls it when the connection or the current database changes.
 func (s *ConnectionService) CheckWriteAccess(ctx context.Context, id, database string) (*connection.WriteAccess, error) {
+	ctx, done := s.core.Begin(ctx)
+	defer done()
 	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
 	defer cancel()
 	res, err := s.core.Pool().CheckAccessFor(ctx, id, database)
@@ -219,6 +223,8 @@ func (s *ConnectionService) CheckWriteAccess(ctx context.Context, id, database s
 
 // Connect opens the pooled connection for a saved profile.
 func (s *ConnectionService) Connect(ctx context.Context, id string) (ConnectResult, error) {
+	ctx, done := s.core.Begin(ctx)
+	defer done()
 	info, err := s.core.Pool().Connect(ctx, id)
 	if err != nil {
 		return ConnectResult{Error: classify(err)}, nil
@@ -272,7 +278,7 @@ func classify(err error) *ConnectionError {
 		}
 		return &ConnectionError{Code: code, ServerErrorNumber: se.Number, Message: se.Message}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &ConnectionError{Code: ErrTimeout, Message: err.Error()}
+		return &ConnectionError{Code: ErrTimeout, Message: "The server did not answer within the connect timeout."}
 	case strings.Contains(err.Error(), "x509: "):
 		// The dialog shows its own guidance, so drop the driver's CLI-oriented hint.
 		return &ConnectionError{Code: ErrCertificate, Message: connection.TrimCertificateHint(err.Error())}

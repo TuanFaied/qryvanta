@@ -65,7 +65,7 @@ SELECT kind, reason FROM (SELECT kind, reason, MIN(priority) AS priority FROM @r
 ORDER BY priority, reason;`
 
 // WriteAccess reports what the login could change in database.
-func (Access) WriteAccess(ctx context.Context, db *sql.DB, database string) (connection.WriteAccess, error) {
+func (Access) writeAccess(ctx context.Context, db *sql.DB, database string) (connection.WriteAccess, error) {
 	out := connection.WriteAccess{Database: database, Reasons: []connection.AccessReason{}}
 	q, err := requireDatabase(ctx, db, database)
 	if err != nil {

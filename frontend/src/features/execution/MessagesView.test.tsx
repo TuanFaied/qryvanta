@@ -117,6 +117,25 @@ describe("MessagesView", () => {
     expect(screen.queryByText(/transaction that was rolled back/)).not.toBeInTheDocument();
   });
 
+  it("says when the server stopped answering and the transaction was not rolled back by Qryvanta", () => {
+    const base = run();
+    const error = "The server did not answer after the run, so Qryvanta closed the connection. The next run opens a new one.";
+    render(
+      <MessagesView
+        run={{
+          ...base,
+          summary: { ...base.summary!, outcome: Outcome.OutcomeTimedOut, error, guard: { active: true, rolledBack: false, endedByBatch: false } },
+        }}
+        timeoutSeconds={30}
+        onRevealLine={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/after the 30 s timeout/)).toBeInTheDocument();
+    expect(screen.getByText(error)).toBeInTheDocument();
+    expect(screen.queryByText(/transaction that was rolled back/)).not.toBeInTheDocument();
+    expect(screen.getByText(/session ended before Qryvanta could roll it back/)).toBeInTheDocument();
+  });
+
   it("groups messages by GO batch and links errors to their script line", async () => {
     const onRevealLine = vi.fn();
     render(
