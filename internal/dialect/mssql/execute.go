@@ -1,6 +1,7 @@
 package mssql
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -52,25 +53,36 @@ func (Executor) Execute(ctx context.Context, db *sql.DB, req executor.Request, s
 	sum := executor.Summary{ResultSets: []executor.ResultSet{}, RowsAffected: []int64{}, Messages: []executor.Message{},
 		Batches: []executor.BatchRun{}, Refusals: []executor.Refusal{}}
 	var (
-		conn    *sql.Conn
-		discard bool // the session could not be returned to a clean state
-		planOn  executor.PlanMode
+		conn     *sql.Conn
+		original string // the connection's database, restored after the run
+		discard  bool   // the session could not be returned to a clean state
+		planOn   executor.PlanMode
 	)
-	// finish turns plans off, ends the session guard and records the outcome. It is used on every
-	// return path after the connection is acquired.
+	// finish turns plans off, ends the session guard, restores the database and records the
+	// outcome. It is used on every return path. A session that cannot be cleaned up is discarded
+	// (releaseConn), and the run says why when nothing else went wrong first.
 	finish := func(o executor.Outcome) executor.Summary {
-		if planOn != executor.PlanNone && conn != nil {
-			if !planOff(conn, planOn) {
-				discard = true // the session would keep returning plans instead of results
+		var cleanupErr error
+		cleanup := func(err error) {
+			if err != nil {
+				discard = true
+				cleanupErr = cmp.Or(cleanupErr, err)
 			}
+		}
+		if planOn != executor.PlanNone && conn != nil {
+			cleanup(planOff(conn, planOn)) // the session would keep returning plans instead of results
 		}
 		if sum.Plan != nil {
 			completePlans(sum.Plan, o, req.Limits.MaxPlanBytes)
 		}
-		if sum.Guard.Active && conn != nil {
-			if !endGuard(conn, &sum.Guard) {
-				discard = true
-			}
+		if sum.Guard.Active && conn != nil && !discard {
+			cleanup(endGuard(conn, &sum.Guard))
+		}
+		if conn != nil && !discard {
+			cleanup(restoreDatabase(conn, original))
+		}
+		if cleanupErr != nil && sum.Error == "" {
+			sum.Error = cleanupError(cleanupErr)
 		}
 		sum.Outcome = o
 		sum.ElapsedMs = time.Since(start).Milliseconds()
@@ -100,20 +112,25 @@ func (Executor) Execute(ctx context.Context, db *sql.DB, req executor.Request, s
 		}
 	}
 
+	// failure records why the run could not go on. A lost connection says so and is discarded,
+	// so the next run gets a new one.
+	failure := func(prefix string, err error) {
+		if isLostConnection(err) {
+			discard = true
+			sum.Error = lostConnectionError(err)
+			return
+		}
+		sum.Error = prefix + clean(convertError(err))
+	}
+
 	var err error
-	conn, err = db.Conn(runCtx)
+	conn, original, err = acquire(runCtx, db)
 	if err != nil {
-		sum.Error = clean(err)
-		return finish(outcomeFor(err))
-	}
-	original, err := currentDatabase(runCtx, conn)
-	if err != nil {
-		_ = conn.Close()
 		conn = nil
-		sum.Error = clean(err)
+		failure("", err)
 		return finish(outcomeFor(err))
 	}
-	defer func() { releaseConn(conn, original, discard) }()
+	defer func() { releaseConn(conn, discard) }()
 
 	if req.Database != "" && req.Database != original {
 		q, err := requireDatabase(runCtx, db, req.Database)
@@ -121,7 +138,7 @@ func (Executor) Execute(ctx context.Context, db *sql.DB, req executor.Request, s
 			_, err = conn.ExecContext(runCtx, "USE "+q)
 		}
 		if err != nil {
-			sum.Error = clean(convertError(err))
+			failure("", err)
 			return finish(outcomeFor(err))
 		}
 	}
@@ -131,7 +148,7 @@ func (Executor) Execute(ctx context.Context, db *sql.DB, req executor.Request, s
 	if req.Policy.ReadOnly && req.Plan != executor.PlanEstimated {
 		if err := beginGuard(runCtx, conn, req.Policy.LockTimeout); err != nil {
 			discard = true
-			sum.Error = "could not start the read-only session guard: " + clean(convertError(err))
+			failure("Could not start the read-only session guard: ", err)
 			return finish(outcomeFor(err))
 		}
 		sum.Guard.Active = true
@@ -139,7 +156,7 @@ func (Executor) Execute(ctx context.Context, db *sql.DB, req executor.Request, s
 
 	if req.Plan != executor.PlanNone {
 		if err := planOnFor(runCtx, conn, req.Plan); err != nil {
-			sum.Error = "could not turn on execution plans: " + clean(convertError(err))
+			failure("Could not turn on execution plans: ", err)
 			return finish(outcomeFor(err))
 		}
 		planOn = req.Plan
@@ -183,14 +200,14 @@ func (Executor) Execute(ctx context.Context, db *sql.DB, req executor.Request, s
 				open, err := transactionOpen(runCtx, conn)
 				if err != nil {
 					discard = true
-					sum.Error = "could not check the read-only session guard: " + clean(convertError(err))
+					failure("Could not check the read-only session guard: ", err)
 					return finish(outcomeFor(err))
 				}
 				if !open {
 					sum.Guard.EndedByBatch = true
 					if err := beginGuard(runCtx, conn, req.Policy.LockTimeout); err != nil {
 						discard = true
-						sum.Error = "could not restart the read-only session guard: " + clean(convertError(err))
+						failure("Could not restart the read-only session guard: ", err)
 						return finish(outcomeFor(err))
 					}
 				}
@@ -225,6 +242,10 @@ func runBatch(runCtx, ctx context.Context, conn *sql.Conn, b executor.Batch, arg
 		if ctx.Err() != nil {
 			return true, executor.OutcomeCancelled // refined by the caller
 		}
+		if isLostConnection(err) {
+			sum.Error = lostConnectionError(err)
+			return true, executor.OutcomeFailed
+		}
 		if m, ok := toMessage(err, "error", len(sum.ResultSets)); ok {
 			addMessage(m)
 		}
@@ -237,6 +258,7 @@ func runBatch(runCtx, ctx context.Context, conn *sql.Conn, b executor.Batch, arg
 	}
 	defer rows.Close()
 
+	var lost error // set when a fatal server error ended the session
 loop:
 	for {
 		if runCtx.Err() != nil || sinkErr != nil {
@@ -250,6 +272,11 @@ loop:
 		case sqlexp.MsgError:
 			if msg, ok := toMessage(m.Error, "error", len(sum.ResultSets)); ok {
 				addMessage(msg)
+			}
+			if isLostConnection(m.Error) {
+				// A fatal error (severity 20 and above) ends the session: nothing more will come.
+				lost = m.Error
+				break loop
 			}
 		case sqlexp.MsgRowsAffected:
 			sum.RowsAffected = append(sum.RowsAffected, m.Count)
@@ -283,13 +310,21 @@ loop:
 		return true, executor.OutcomeFailed
 	}
 	if err := rows.Err(); err != nil && !errors.Is(err, context.Canceled) {
-		// Server errors were already reported as messages; anything else (a lost connection)
-		// stops the script.
+		// Server errors were already reported as messages; a lost connection, or anything else
+		// that is not a server error, stops the script.
 		var me mssqldb.Error
-		if !errors.As(err, &me) {
+		switch {
+		case isLostConnection(err):
+			sum.Error = lostConnectionError(err)
+			return true, executor.OutcomeFailed
+		case !errors.As(err, &me):
 			sum.Error = clean(err)
 			return true, executor.OutcomeFailed
 		}
+	}
+	if lost != nil {
+		sum.Error = lostConnectionError(lost)
+		return true, executor.OutcomeFailed
 	}
 	return false, ""
 }
@@ -470,47 +505,62 @@ func beginGuard(ctx context.Context, conn *sql.Conn, lockTimeout time.Duration) 
 // endGuard rolls back the protective transaction and resets the session's lock timeout. It
 // uses a fresh context because the run's context may already be cancelled. It reports false
 // when the session could not be returned to a clean state.
-func endGuard(conn *sql.Conn, g *executor.Guard) bool {
+func endGuard(conn *sql.Conn, g *executor.Guard) error {
 	ctx, cancel := context.WithTimeout(context.Background(), restoreTimeout)
 	defer cancel()
 	var trancount int
 	if err := conn.QueryRowContext(ctx, "SELECT @@TRANCOUNT").Scan(&trancount); err != nil {
-		return false
+		return err
 	}
 	if trancount == 0 {
 		// The batch ran COMMIT or ROLLBACK: the guard ended before the batch did.
 		g.EndedByBatch = true
 	} else {
 		if _, err := conn.ExecContext(ctx, "ROLLBACK TRANSACTION"); err != nil {
-			return false
+			return err
 		}
 		g.RolledBack = true
 	}
 	_, err := conn.ExecContext(ctx, "SET LOCK_TIMEOUT -1")
-	return err == nil
+	return err
 }
 
-// releaseConn restores the original database and returns the connection to the pool, or
-// discards it when the session state cannot be restored (or discard is already set).
-func releaseConn(conn *sql.Conn, original string, discard bool) {
-	if conn == nil {
-		return
+// restoreDatabase switches the session back to its original database, in case a batch ran USE.
+func restoreDatabase(conn *sql.Conn, original string) error {
+	q, err := QuoteIdent(original)
+	if err != nil {
+		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), restoreTimeout)
 	defer cancel()
-	ok := false
-	if discard {
-		// Skip restoring: the connection is closed below.
-	} else if q, err := QuoteIdent(original); err == nil {
-		if now, err := currentDatabase(ctx, conn); err == nil {
-			if now == original {
-				ok = true
-			} else if _, err := conn.ExecContext(ctx, "USE "+q); err == nil {
-				ok = true
-			}
-		}
+	now, err := currentDatabase(ctx, conn)
+	if err != nil || now == original {
+		return err
 	}
-	if !ok {
+	_, err = conn.ExecContext(ctx, "USE "+q)
+	return err
+}
+
+// ServerNotAnswering explains a run whose session could not be cleaned up afterwards because the
+// server did not answer (it stopped, or the network failed without closing the connection).
+const ServerNotAnswering = "The server did not answer after the run, so Qryvanta closed the connection. " +
+	"The next run opens a new one; if that fails too, check that the server is running and reachable."
+
+// cleanupError is the run error when the session could not be cleaned up after the run.
+func cleanupError(err error) string {
+	if isLostConnection(err) {
+		return lostConnectionError(err)
+	}
+	return ServerNotAnswering + " (" + clean(convertError(err)) + ")"
+}
+
+// releaseConn returns the connection to the pool, or closes it when discard is set: its session
+// could not be returned to a clean state, or the connection was lost.
+func releaseConn(conn *sql.Conn, discard bool) {
+	if conn == nil {
+		return
+	}
+	if discard {
 		// Returning driver.ErrBadConn makes database/sql close this connection.
 		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
 	}
@@ -540,7 +590,7 @@ func planOnFor(ctx context.Context, conn *sql.Conn, mode executor.PlanMode) erro
 
 // planOff turns plans off again with its own short deadline (the run may have been cancelled),
 // and reports whether it succeeded.
-func planOff(conn *sql.Conn, mode executor.PlanMode) bool {
+func planOff(conn *sql.Conn, mode executor.PlanMode) error {
 	ctx, cancel := context.WithTimeout(context.Background(), restoreTimeout)
 	defer cancel()
 	stmt := "SET STATISTICS XML OFF"
@@ -548,7 +598,7 @@ func planOff(conn *sql.Conn, mode executor.PlanMode) bool {
 		stmt = "SET SHOWPLAN_XML OFF"
 	}
 	_, err := conn.ExecContext(ctx, stmt)
-	return err == nil
+	return err
 }
 
 // completePlans records whether the plans are complete, and why not.

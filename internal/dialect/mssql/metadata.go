@@ -42,7 +42,7 @@ FROM sys.databases AS d
 ORDER BY CASE WHEN d.database_id <= 4 THEN 1 ELSE 0 END, d.name`
 
 // Databases lists the databases on the server, user databases first.
-func (Metadata) Databases(ctx context.Context, db *sql.DB) ([]schema.Database, error) {
+func (Metadata) databases(ctx context.Context, db *sql.DB) ([]schema.Database, error) {
 	rows, err := db.QueryContext(ctx, databasesQuery)
 	if err != nil {
 		return nil, convertError(err)
@@ -80,7 +80,7 @@ func requireDatabase(ctx context.Context, db *sql.DB, database string) (string, 
 }
 
 // Objects lists user tables, views, stored procedures and functions in a database.
-func (Metadata) Objects(ctx context.Context, db *sql.DB, database string) ([]schema.Object, error) {
+func (Metadata) objects(ctx context.Context, db *sql.DB, database string) ([]schema.Object, error) {
 	q, err := requireDatabase(ctx, db, database)
 	if err != nil {
 		return nil, err
@@ -120,7 +120,7 @@ ORDER BY s.name, o.name`
 }
 
 // Columns lists the columns of a table or view with key information.
-func (Metadata) Columns(ctx context.Context, db *sql.DB, database, schemaName, object string) ([]schema.Column, error) {
+func (Metadata) columns(ctx context.Context, db *sql.DB, database, schemaName, object string) ([]schema.Column, error) {
 	q, err := requireDatabase(ctx, db, database)
 	if err != nil {
 		return nil, err
@@ -223,7 +223,7 @@ func FormatType(name string, maxLength, precision, scale int) string {
 // database: with an empty schema, OBJECT_ID uses the login's default schema and then dbo. It
 // reads the columns, the unique column sets (primary key, unique constraints, unique indexes
 // without a filter) and the foreign keys. Only catalog views are read.
-func (Metadata) Table(ctx context.Context, db *sql.DB, database, schemaName, name string) (schema.Table, error) {
+func (Metadata) table(ctx context.Context, db *sql.DB, database, schemaName, name string) (schema.Table, error) {
 	q, err := requireDatabase(ctx, db, database)
 	if err != nil {
 		return schema.Table{}, err

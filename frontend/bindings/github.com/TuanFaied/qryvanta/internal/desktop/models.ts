@@ -316,7 +316,8 @@ export interface HistoryResult {
  */
 export interface MetadataError {
     /**
-     * Code is "not_connected", "not_found", "permission", "cancelled", "timeout" or "server".
+     * Code is "not_connected", "not_found", "permission", "cancelled", "timeout",
+     * "connection_lost" or "server".
      */
     "code": string;
     "serverErrorNumber": number;

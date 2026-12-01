@@ -103,6 +103,8 @@ type Diagnosis struct {
 // reported as skipped and ctx's error is returned with what was found so far. A parser that cannot
 // run is an error (wrapping parser.ErrUnavailable).
 func (c *Core) Diagnose(ctx context.Context, sql string, opts DiagnoseOptions) (Diagnosis, error) {
+	ctx, endOp := c.Begin(ctx)
+	defer endOp()
 	d := Diagnosis{
 		Analysis: Analysis{ID: newID(), Probes: []instrumentation.Probe{},
 			Report:   analyzer.Report{Findings: []diagnostics.Finding{}, Failures: []analyzer.RuleFailure{}},

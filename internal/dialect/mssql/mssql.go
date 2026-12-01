@@ -135,7 +135,7 @@ const serverInfoQuery = `SELECT
 	SUSER_SNAME()`
 
 // ServerInfo runs a small metadata query, which also verifies that login succeeded.
-func (Driver) ServerInfo(ctx context.Context, db *sql.DB) (connection.ServerInfo, error) {
+func (Driver) serverInfo(ctx context.Context, db *sql.DB) (connection.ServerInfo, error) {
 	var (
 		info                                connection.ServerInfo
 		serverName, version, level, edition sql.NullString

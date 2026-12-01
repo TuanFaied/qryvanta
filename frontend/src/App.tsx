@@ -1,6 +1,7 @@
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { PanelErrorBoundary } from "@/components/shell/PanelErrorBoundary";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { applyTheme, watchSystemTheme } from "@/features/theme/theme";
 import { Workbench } from "@/layouts/Workbench";
@@ -51,14 +52,16 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <Workbench
-        info={info}
-        config={config}
-        onThemeChange={(t) => void setTheme(t)}
-        onSaveConfig={saveConfig}
-        onLoadDefaults={backend.getDefaultConfig}
-        onOpenLogFolder={backend.openLogFolder}
-      />
+      <PanelErrorBoundary name="Qryvanta's window">
+        <Workbench
+          info={info}
+          config={config}
+          onThemeChange={(t) => void setTheme(t)}
+          onSaveConfig={saveConfig}
+          onLoadDefaults={backend.getDefaultConfig}
+          onOpenLogFolder={backend.openLogFolder}
+        />
+      </PanelErrorBoundary>
     </TooltipProvider>
   );
 }

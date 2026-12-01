@@ -61,6 +61,11 @@ var ErrPasswordRequired = errors.New("a password is required for this connection
 // ErrNotConnected is returned when a profile has no open connection.
 var ErrNotConnected = errors.New("not connected")
 
+// ErrConnectionLost wraps errors that mean the session with the server is gone: the server
+// restarted or ended it, or the network failed. The pool replaces such connections, so trying
+// again reconnects.
+var ErrConnectionLost = errors.New("the connection to the server was lost")
+
 // CertificateHint is appended by drivers to TLS certificate validation errors, so CLI users
 // see what to do. Front ends with their own guidance can strip it with TrimCertificateHint.
 const CertificateHint = "The server's TLS certificate is not trusted by this computer: install a " +

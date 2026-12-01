@@ -14,6 +14,8 @@ import (
 // them. Nothing is suggested without a connection, when the queries read no common table, or
 // when no key of one is in both results; the user always confirms a suggestion.
 func (c *Core) SuggestKeys(ctx context.Context, target AnalysisTarget, leftSQL, rightSQL string, leftColumns, rightColumns []string) []string {
+	ctx, endOp := c.Begin(ctx)
+	defer endOp()
 	if target.ConnectionID == "" {
 		return nil
 	}

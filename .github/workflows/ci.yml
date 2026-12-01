@@ -176,7 +176,19 @@ jobs:
           # Used only by the write-access test that checks sysadmin is reported as can_write.
           QRYVANTA_TEST_MSSQL_ADMIN_PASSWORD: Qryvanta_Dev_2026!
           QRYVANTA_TEST_MSSQL_TRUST: "true"
+          # Kills and restarts the SQL Server container part-way through a query (lost connection).
+          QRYVANTA_TEST_RESTART_SQLSERVER: "1"
         run: QRYVANTA_PARSER_PATH="$PWD/publish/qryvanta-tsqlparser" go test -tags integration -count=1 -v ./internal/dialect/mssql/ ./tests/integration/ ./cmd/qryvanta-cli/
+      # Hundreds of queries, cancellations, parses and sidecar crashes: goroutines, processes,
+      # pooled connections and memory must stay bounded, and shutdown must release them (#84).
+      - name: Soak test
+        env:
+          QRYVANTA_TEST_MSSQL_SERVER: localhost
+          QRYVANTA_TEST_MSSQL_PORT: "14333"
+          QRYVANTA_TEST_MSSQL_USER: qryvanta_reader
+          QRYVANTA_TEST_MSSQL_PASSWORD: Sample_R3adOnly!
+          QRYVANTA_TEST_MSSQL_TRUST: "true"
+        run: QRYVANTA_PARSER_PATH="$PWD/publish/qryvanta-tsqlparser" go test -tags soak -count=1 -v ./tests/soak/
       - name: SQL Server logs
         if: failure()
         run: docker compose logs sqlserver

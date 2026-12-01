@@ -19,6 +19,10 @@ import (
 // pruneEvery is how often retention runs while the app is open (it also runs at startup).
 const pruneEvery = 24 * time.Hour
 
+// lockedRetry is how often a history file that another process held at startup is tried again,
+// so history comes back on its own once the file is free.
+const lockedRetry = 30 * time.Second
+
 // sampleMaxBytes caps one stored result sample, whatever its row count.
 const sampleMaxBytes = 256 << 10
 
@@ -45,16 +49,23 @@ type history struct {
 	store    *storage.Store
 	reason   string
 	aside    bool
-	stop     chan struct{}
-	done     chan struct{}
+	// retryAt is when to try again to open a file that was locked (zero: do not retry).
+	retryAt time.Time
+	stop    chan struct{}
+	done    chan struct{}
 }
 
 // openHistory opens the database if history is enabled, and prunes it. Failures are recorded
 // in the status, never returned: history is optional.
 func (c *Core) openHistory(cfg config.History) {
+	c.hist.mu.Lock()
+	defer c.hist.mu.Unlock()
+	c.openHistoryLocked(cfg)
+}
+
+// openHistoryLocked is openHistory with h.mu held.
+func (c *Core) openHistoryLocked(cfg config.History) {
 	h := &c.hist
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	if h.disabled || !cfg.Enabled || h.store != nil {
 		return
 	}
@@ -62,11 +73,27 @@ func (c *Core) openHistory(cfg config.History) {
 	if err != nil {
 		h.reason = historyProblem(err)
 		h.aside = errors.Is(err, storage.ErrCorrupt) || errors.Is(err, storage.ErrNewerSchema)
+		h.retryAt = time.Time{}
+		if errors.Is(err, storage.ErrLocked) {
+			h.retryAt = time.Now().Add(lockedRetry)
+		}
 		c.log.Warn("history is unavailable", "path", h.path, "error", err)
 		return
 	}
-	h.store, h.reason, h.aside = s, "", false
+	if h.reason != "" {
+		c.log.Info("history is available again", "path", h.path)
+	}
+	h.store, h.reason, h.aside, h.retryAt = s, "", false, time.Time{}
 	c.pruneLocked(cfg)
+}
+
+// retryLockedHistoryLocked opens the history again when it was locked at the last try and
+// lockedRetry has passed. h.mu must be held.
+func (c *Core) retryLockedHistoryLocked() {
+	h := &c.hist
+	if h.store == nil && !h.retryAt.IsZero() && time.Now().After(h.retryAt) {
+		c.openHistoryLocked(c.Config().History)
+	}
 }
 
 func historyProblem(err error) string {
@@ -76,7 +103,7 @@ func historyProblem(err error) string {
 	case errors.Is(err, storage.ErrNewerSchema):
 		return "The history file was written by a newer version of Qryvanta. Update Qryvanta, or move the file aside to start a new history."
 	case errors.Is(err, storage.ErrLocked):
-		return "The history file is in use by another Qryvanta window or process. History is off until it is free."
+		return "The history file is in use by another Qryvanta window or process. History is off until it is free; Qryvanta tries again every 30 seconds."
 	default:
 		return "The history file cannot be opened: " + err.Error()
 	}
@@ -139,7 +166,7 @@ func (c *Core) applyHistoryConfig(old, cfg config.History) {
 	case !cfg.Enabled && old.Enabled:
 		c.hist.mu.Lock()
 		c.closeHistoryLocked()
-		c.hist.reason, c.hist.aside = "", false
+		c.hist.reason, c.hist.aside, c.hist.retryAt = "", false, time.Time{}
 		c.hist.mu.Unlock()
 	case cfg.RetentionDays < old.RetentionDays || cfg.MaxSessions < old.MaxSessions:
 		c.hist.mu.Lock()
@@ -154,6 +181,9 @@ func (c *Core) HistoryStatus(ctx context.Context) HistoryStatus {
 	h := &c.hist
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if enabled {
+		c.retryLockedHistoryLocked()
+	}
 	st := HistoryStatus{Enabled: enabled, Path: h.path, Reason: h.reason, CanMoveAside: h.aside}
 	if h.store != nil {
 		st.Available = true
@@ -168,6 +198,9 @@ func (c *Core) HistoryStatus(ctx context.Context) HistoryStatus {
 func (c *Core) HistoryStore() *storage.Store {
 	c.hist.mu.Lock()
 	defer c.hist.mu.Unlock()
+	if !c.hist.disabled {
+		c.retryLockedHistoryLocked()
+	}
 	return c.hist.store
 }
 

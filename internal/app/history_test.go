@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -113,5 +114,49 @@ func TestDisableHistoryOption(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, storage.FileName)); err == nil {
 		t.Fatal("the history file was created although history is disabled")
+	}
+}
+
+// A history file another process held at startup is tried again, so history comes back without
+// restarting Qryvanta (#84).
+func TestALockedHistoryComesBackOnItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, storage.FileName)
+	// Another process holds an exclusive lock on the file (a connection stands in for it).
+	other, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	ctx := context.Background()
+	conn, err := other.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(ctx, "PRAGMA locking_mode = EXCLUSIVE; CREATE TABLE IF NOT EXISTS hold (x int); BEGIN EXCLUSIVE"); err != nil {
+		t.Fatal(err)
+	}
+
+	c := historyCore(t, dir)
+	st := c.HistoryStatus(ctx)
+	if st.Available || !strings.Contains(st.Reason, "in use by another") || st.CanMoveAside {
+		t.Fatalf("while locked: %+v", st)
+	}
+
+	// The other process lets go; the next check after the retry interval opens the history.
+	_, _ = conn.ExecContext(ctx, "ROLLBACK")
+	conn.Close()
+	other.Close()
+	if st := c.HistoryStatus(ctx); st.Available {
+		t.Fatal("tried again before the retry interval")
+	}
+	c.hist.mu.Lock()
+	c.hist.retryAt = time.Now().Add(-time.Second)
+	c.hist.mu.Unlock()
+	if s := c.HistoryStore(); s == nil {
+		t.Fatalf("after the file was freed: %+v", c.HistoryStatus(ctx))
+	}
+	if st := c.HistoryStatus(ctx); !st.Available || st.Reason != "" {
+		t.Fatalf("after the file was freed: %+v", st)
 	}
 }

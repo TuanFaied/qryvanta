@@ -48,6 +48,8 @@ func (a *accessCache) put(key string, access *connection.WriteAccess, now time.T
 // when the profile connected, and the login's write access in the database (D5). Nil when the
 // profile is not connected. A failed access check is recorded as "unknown", never as an error.
 func (c *Core) connectionInfo(ctx context.Context, connectionID, database string) *session.Connection {
+	ctx, endOp := c.Begin(ctx)
+	defer endOp()
 	if connectionID == "" {
 		return nil
 	}

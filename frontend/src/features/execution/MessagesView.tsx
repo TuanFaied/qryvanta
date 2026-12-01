@@ -167,13 +167,22 @@ export function MessagesView({ run, timeoutSeconds, onRevealLine, onRevealRange,
           {s?.outcome === Outcome.OutcomeTimedOut && (
             <p className="text-warning">The query was stopped after the {timeoutSeconds} s timeout. The timeout is in Settings.</p>
           )}
+          {(s?.outcome === Outcome.OutcomeTimedOut || s?.outcome === Outcome.OutcomeCancelled) && s.error && (
+            <p className="text-warning">{s.error}</p>
+          )}
           {s?.guard.endedByBatch && (
             <p role="alert" className="text-warning">
               A COMMIT or ROLLBACK in the batch ended read-only protection. Changes made after it may have been committed.
             </p>
           )}
-          {s?.guard.active && !s.guard.endedByBatch && (
+          {s?.guard.active && !s.guard.endedByBatch && s.guard.rolledBack && (
             <p>Read-only mode: the batch ran in a transaction that was rolled back, so changes it made were undone.</p>
+          )}
+          {s?.guard.active && !s.guard.endedByBatch && !s.guard.rolledBack && (
+            <p>
+              Read-only mode: the batch ran in a transaction, but the session ended before Qryvanta could roll it back. SQL Server
+              rolls back an open transaction when its session ends.
+            </p>
           )}
           {s && (
             <p className={cn(s.errorCount > 0 && "text-foreground")}>

@@ -247,6 +247,10 @@ result types. `internal/parser/sidecar` implements it:
 - **Failure handling:**
   - **Timeout (5 s) or misbehaviour** (wrong ID, invalid JSON, a crash): the process is killed
     and the next request starts a new one.
+  - **A process that died while idle** (it crashed, or was killed) is noticed only when the next
+    request is written or the output closes. Parsing has no side effects, so that request is sent
+    once more to a new process (#84); a request that itself crashes the parser fails on the
+    second try.
   - **The caller gives up** (context cancelled): the process is kept. Its response is read and
     discarded in the background before the next request goes through, because the editor
     cancels parses constantly and a restart costs about 0.5 s.
@@ -708,6 +712,8 @@ checks that for Windows and Linux.
 - **Never fatal:** a damaged, locked or newer file never stops the app. History is off, the status
   bar says "History off" with the reason, and Settings > History offers to move the file aside.
   It is renamed to `history.db.broken-<time>`, never deleted, and a new history starts.
+  - **A locked file** (another process held it at startup) is tried again every 30 seconds, when
+    the status is read or a run is recorded, so history comes back without a restart (#84).
 - **Access:** writes go through one mutex, and reads run in parallel (WAL). Every query is
   parameterized.
 - **Who uses it:** the desktop app, and the CLI's `run`, `plan`, `diagnose` and `history`
@@ -888,6 +894,23 @@ as a report. [docs/reports](../reports/README.md) describes the contents.
     without such a line runs as one batch.
 - **Session guard:** in read-only mode the runner wraps the batch in the D5 session guard
   (`Request.Policy`, reported in `Summary.Guard`).
+- **Lost connections (#84):**
+  - **Before a run,** the runner checks the pooled connection it got (reading its database, which
+    it needs anyway). A connection the server ended while it was idle (a restart, a failover, a
+    firewall's idle timeout) is discarded and the next one tried, up to 3 times, so the first run
+    after an outage does not fail. Metadata reads, the write-access check and server info retry
+    the same way (they only read catalog views); when every try finds a dead connection they
+    return `connection.ErrConnectionLost`.
+  - **During a run,** a closed or reset socket, a connection the driver marked bad, or a fatal
+    server error (severity 20 and above, which ends the session) stops the script. The run fails
+    with "The connection to the server was lost. Run the query again to reconnect." and the
+    session is discarded, so the next run gets a new one.
+  - **A network that goes quiet** (no reset) cannot be told from a slow query: the run stops at
+    its timeout. The cleanup after it (ending the guard, restoring the database) has its own
+    5-second deadline; when the server does not answer, the session is discarded and the run
+    says so (`mssql.ServerNotAnswering`).
+  - Cleanup failures after any run discard the session and are reported in `Summary.Error` when
+    nothing else went wrong first.
 
 ### D8. Logging
 
@@ -1261,12 +1284,33 @@ six steps. Each step emits `running`, then `done`, `skipped` (with the reason), 
   sends an attention packet to SQL Server.
 - Probes run with bounded parallelism (default 2) so they do not overload the server.
 - The sidecar processes requests one at a time per process. Parse requests are short.
+- **Lifetime and shutdown (#84):** operations that talk to a server (Execute and therefore Run,
+  Diagnose, RunProbes, metadata reads and connection tests through `Core.Begin`) are tied to the
+  core's lifetime. `Core.Close` cancels them and waits up to `app.ShutdownTimeout` (5 s) for them
+  to return their connections, closes the history database, closes the pool (bounded the same
+  way), stops the sidecar, and flushes the log. It is safe to call more than once. The desktop
+  app calls it when Wails returns from `Run`; CLI commands defer it, and Ctrl+C cancels the
+  command's context first.
 
 ## 8. Error handling
 
-Core functions return wrapped errors with `%w`. The desktop adapter maps them to a small
-`UserError{Code, Message, Detail}` DTO. Driver errors keep the SQL Server error number and
-line, but never the connection string.
+Core functions return wrapped errors with `%w`. The desktop adapter maps them to data the UI shows
+(`ConnectionError`, `MetadataError`, `Summary.Error`, `Reason` fields). Driver errors keep the SQL
+Server error number and line, but never the connection string.
+
+**Wording (#84).** Every error a user can see says what failed and, when there is something to
+do, what to do next; driver text, when shown, comes after that context and is redacted. Messages
+are sentences ("Could not start the read-only session guard: …"), the same in the dialogs, the
+Messages tab, the status bar and the CLI. No stack trace reaches the UI.
+
+**Panels fail alone.** Each panel of the window (side panel, editor, output, analysis, status
+bar) and each large dialog (connection, comparison, settings) is wrapped in a
+`PanelErrorBoundary`. A rendering error shows "… stopped working" with the error's first line and
+a *Reload panel* button in that panel only; the details go to the developer console. A boundary
+around the whole window is the last resort.
+
+[docs/development/performance.md](../development/performance.md) lists the failure behaviour and
+the measured resource use.
 
 ## 9. Testing strategy
 
@@ -1279,6 +1323,8 @@ line, but never the connection string.
 | plan parser | `tests/plans` pins the operator graph of the estimated and actual plans of all 20 sample queries (captured from the fixture database into `fixtures/`, expected JSON in `expected/`; `-update` rewrites them), links each plan to its parsed query, and `internal/plan` fuzzes the parser |
 | diagnostics end to end (Phase 5) | `TestScenarioSuite` runs `Diagnose` with every probe approved on each scenario: the buggy query must produce the finding listed in `manifest.json` (rule ID and classification), and the corrected query must not. Scenarios no rule detects yet (03, 09) say why in `undetected` |
 | architecture | `internal/archtest` checks that core packages do not import Wails |
+| soak (build tag `soak`) | `tests/soak` runs a few hundred queries, cancellations, parses, analyses and sidecar crashes through the core against the fixture database, and checks that goroutines, sidecar processes, pooled connections and memory stay bounded and that `Close` releases them. It prints the numbers in `docs/development/performance.md`. CI runs it after the integration tests |
+| lost connections | Integration tests kill the session part-way through a query, kill idle pooled sessions, and (with `QRYVANTA_TEST_RESTART_SQLSERVER=1`, set in CI) kill and restart the SQL Server container |
 | dependencies | CI's *Dependency audit* job runs `govulncheck` and `pnpm audit` through `tools/auditcheck` (D10) |
 | security | Each threat in `docs/security/threat-model.md` names the tests that check its mitigation |
 | frontend | Vitest + Testing Library for components and stores |

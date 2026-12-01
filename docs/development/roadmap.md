@@ -127,7 +127,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   stored passwords bound to their server and login, dependency audit (`govulncheck`, `pnpm audit`)
   in CI (#83)
 - ✅ Full integration suite in CI with SQL Server in Docker (#7)
-- Error handling and resource usage pass
+- ✅ Error handling and resource usage pass: lost connections reported and recovered, bounded
+  shutdown, sidecar and history recovery, an error boundary per panel, a soak test, and measured
+  numbers in `docs/development/performance.md` (#84)
 
 ## Phase 10: Open-source release ⬜
 
