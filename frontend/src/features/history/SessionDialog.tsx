@@ -1,7 +1,8 @@
-import { Play } from "lucide-react";
+import { FileDown, Play } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlanView } from "@/features/plan/PlanView";
@@ -12,6 +13,7 @@ import {
   type QueryStructure,
   type RecordedPlan,
   type RecordedSession,
+  type ReportFormat,
   type SessionRecord,
 } from "@/services/backend";
 import type { Run } from "@/stores/execution-store";
@@ -50,6 +52,19 @@ function recordedRun(id: string, plans: RecordedPlan[]): Run {
  * with their evidence, the probes' results, the plans, and the query structure with its row
  * counts. Nothing is recomputed: nothing here runs against a server.
  */
+const reportFormats: { value: ReportFormat; label: string; hint: string }[] = [
+  { value: "md", label: "Markdown (.md)", hint: "For tickets and pull requests" },
+  { value: "html", label: "HTML (.html)", hint: "One self-contained, printable file" },
+  { value: "json", label: "JSON (.json)", hint: "The versioned report schema, for tools" },
+];
+
+const accessLabel: Record<string, string> = {
+  read_only: "read-only",
+  may_write: "may write",
+  can_write: "can write",
+  unknown: "unknown",
+};
+
 export function SessionDialog({ sessionId, onClose, onRerun }: SessionDialogProps) {
   const [detail, setDetail] = useState<RecordedSession | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +108,21 @@ export function SessionDialog({ sessionId, onClose, onRerun }: SessionDialogProp
     setSaved(msg || "Saved.");
   };
 
+  const [exported, setExported] = useState<{ ok: boolean; text: string } | null>(null);
+  const exportReport = async (format: ReportFormat) => {
+    setExported(null);
+    try {
+      const r = await backend.exportHistoryReport(sessionId, format);
+      if (r.cancelled) return;
+      setExported(r.error ? { ok: false, text: r.error } : { ok: true, text: `Report saved to ${r.path}` });
+    } catch (err) {
+      setExported({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+  const server = detail?.connection?.server ?? null;
+  const access = detail?.connection?.access ?? null;
+  const comparisons = detail?.comparisons ?? [];
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex h-[85vh] flex-col gap-0 p-0 sm:max-w-4xl">
@@ -100,16 +130,40 @@ export function SessionDialog({ sessionId, onClose, onRerun }: SessionDialogProp
           <DialogTitle className="flex items-center gap-2 text-base">
             {session?.kind === "debug" ? "Debugging session" : "Run"}
             {session && <span className="text-xs font-normal text-muted-foreground">{new Date(session.startedAt).toLocaleString()}</span>}
-            {session?.hasSql && (
-              <Button size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs" onClick={() => onRerun(session)}>
-                <Play className="size-3.5" /> Rerun in a new tab
-              </Button>
+            {session && (
+              <span className="ml-auto flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" className="h-7 gap-1 text-xs">
+                      <FileDown className="size-3.5" /> Export report…
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    {reportFormats.map((f) => (
+                      <DropdownMenuItem key={f.value} className="flex-col items-start gap-0 text-xs" onSelect={() => void exportReport(f.value)}>
+                        <span>{f.label}</span>
+                        <span className="text-[10px] text-muted-foreground">{f.hint}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {session.hasSql && (
+                  <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => onRerun(session)}>
+                    <Play className="size-3.5" /> Rerun in a new tab
+                  </Button>
+                )}
+              </span>
             )}
           </DialogTitle>
           <DialogDescription className="text-xs">
             As recorded{session && ` on ${[session.connectionName, session.database].filter(Boolean).join(" · ") || "no connection"}`}. Read-only:
             nothing is recomputed.
           </DialogDescription>
+          {exported && (
+            <p role={exported.ok ? "status" : "alert"} className={exported.ok ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
+              {exported.text}
+            </p>
+          )}
         </DialogHeader>
         {error && (
           <p role="alert" className="p-5 text-sm text-destructive">
@@ -143,6 +197,21 @@ export function SessionDialog({ sessionId, onClose, onRerun }: SessionDialogProp
                 </Button>
                 {saved && <span aria-live="polite">{saved}</span>}
               </div>
+              {(server || access) && (
+                <p aria-label="Server" className="text-muted-foreground">
+                  {server && [server.name, [server.edition, server.productVersion].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}
+                  {server && access && " · "}
+                  {access && `write access: ${accessLabel[access.level] ?? access.level}`}
+                </p>
+              )}
+              {comparisons.length > 0 && (
+                <p className="text-muted-foreground">
+                  {comparisons.length} comparison{comparisons.length === 1 ? "" : "s"} recorded:{" "}
+                  {comparisons
+                    .map((c) => `${c.left.title} vs ${c.right.title} (${c.result.equal ? "equal" : `${c.result.summary.added} added, ${c.result.summary.removed} removed, ${c.result.summary.changed} changed`})`)
+                    .join("; ")}
+                </p>
+              )}
               {(detail.runs ?? []).length === 0 && <p className="text-muted-foreground">The query was not run (the diagnosis read it only).</p>}
               {(detail.runs ?? []).map((r, i) => (
                 <section key={r.id} aria-label={`Run ${i + 1}`} className="space-y-1 rounded-md border p-2">

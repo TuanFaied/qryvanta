@@ -47,7 +47,7 @@ func parseCmd(t *testing.T, p parser.Parser, args ...string) (string, string, in
 	opts.Parser = p
 	var out, errOut bytes.Buffer
 	err := cmdParse(context.Background(), args, opts, &out, &errOut)
-	code := report(err, &bytes.Buffer{}, &errOut) // writes to errOut, so before reading it
+	code := exitCode(err, &bytes.Buffer{}, &errOut) // writes to errOut, so before reading it
 	return out.String(), errOut.String(), code
 }
 

@@ -57,6 +57,8 @@ type analysisRecord struct {
 	sessionID string
 	started   time.Time
 	snapshot  session.Diagnosis
+	// connection is where the session ran, read once when it is first recorded.
+	connection *session.Connection
 }
 
 // analysisStore keeps the most recent analyses.

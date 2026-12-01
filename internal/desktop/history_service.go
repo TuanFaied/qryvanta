@@ -1,11 +1,15 @@
 package desktop
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"path/filepath"
 	"time"
 
 	"github.com/TuanFaied/qryvanta/internal/app"
+	"github.com/TuanFaied/qryvanta/internal/fsutil"
+	"github.com/TuanFaied/qryvanta/internal/report"
 	"github.com/TuanFaied/qryvanta/internal/session"
 	"github.com/TuanFaied/qryvanta/internal/storage"
 )
@@ -13,11 +17,20 @@ import (
 // HistoryService manages the local history database for the UI: its status (the status bar
 // warns when it is unavailable), Clear history, and moving a damaged file aside.
 type HistoryService struct {
-	core *app.Core
+	core    *app.Core
+	dialogs ReportDialogs
+	now     func() time.Time
+}
+
+// ReportDialogs asks where to save a report. It returns an empty path when the user cancels.
+type ReportDialogs interface {
+	SaveReport(name string, format report.Format) (string, error)
 }
 
 // NewHistoryService creates the service.
-func NewHistoryService(core *app.Core) *HistoryService { return &HistoryService{core: core} }
+func NewHistoryService(core *app.Core) *HistoryService {
+	return &HistoryService{core: core, dialogs: wailsDialogs{}, now: time.Now}
+}
 
 // Status reports whether history is on and working, and how much it holds.
 func (s *HistoryService) Status(ctx context.Context) app.HistoryStatus {
@@ -166,4 +179,46 @@ func (s *HistoryService) PlanGraph(ctx context.Context, id, source string, runIn
 		return PlanGraph{Error: "This plan was not recorded.", Gaps: []NodeGap{}}
 	}
 	return planGraphOf(ctx, s.core.Parser(), sql, docs[index].Batch, docs[index].XML)
+}
+
+// ExportResult is the outcome of ExportReport. Errors are data so the UI can show them inline.
+type ExportResult struct {
+	Cancelled bool   `json:"cancelled"`
+	Path      string `json:"path"`
+	Error     string `json:"error"`
+}
+
+// ExportReport asks where to save a session's report and writes it there, in format (json, md or
+// html). The report is built from the session as recorded (internal/report).
+func (s *HistoryService) ExportReport(ctx context.Context, id, format string) ExportResult {
+	f, err := report.ParseFormat(format)
+	if err != nil {
+		return ExportResult{Error: err.Error()}
+	}
+	d, err := s.core.Sessions().Get(ctx, id)
+	if err != nil {
+		return ExportResult{Error: historyError(ctx, s.core, err)}
+	}
+	r := report.Build(d, report.ThisBuild(), s.now())
+	var b bytes.Buffer
+	if err := report.Write(&b, r, f); err != nil {
+		return ExportResult{Error: "The report could not be rendered: " + err.Error()}
+	}
+	path, err := s.dialogs.SaveReport(reportFileName(d.Session)+f.Extension(), f)
+	if err != nil {
+		return ExportResult{Error: "The save dialog could not be shown: " + err.Error()}
+	}
+	if path == "" {
+		return ExportResult{Cancelled: true}
+	}
+	path = filepath.Clean(withExtension(path, f.Extension(), "Report"+f.Extension()))
+	if err := fsutil.WriteFileAtomic(path, b.Bytes(), 0o644); err != nil {
+		return ExportResult{Error: writeError(path, err)}
+	}
+	return ExportResult{Path: path}
+}
+
+// reportFileName suggests a file name: "Qryvanta report 2026-12-01 0930".
+func reportFileName(s session.SessionRecord) string {
+	return "Qryvanta report " + s.StartedAt.Local().Format("2006-01-02 1504")
 }

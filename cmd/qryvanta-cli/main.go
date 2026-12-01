@@ -52,7 +52,7 @@ Commands:
   diagnose [--conn NAME|ID] [--database DB] [--file query.sql | --query SQL]
            [--format text|json] [--plan estimated|actual|none]
            [--probes none|ask|all] [--fail-on SEVERITY] [--timeout SECONDS]
-           [--no-history]
+           [--no-history] [--report FILE]
                  Find bugs in a query with the diagnostic engine, as "Execute with
                  debugging" does: static rules, then (with --conn) metadata rules,
                  plan rules and probes. --plan estimated (the default with --conn)
@@ -61,7 +61,9 @@ Commands:
                  its results; none skips plans. Otherwise nothing but approved probes
                  runs. --probes ask lists each probe's SQL and asks first (the default
                  on a terminal); all runs them within the probe budget; none skips
-                 them (the default otherwise). Exit codes: 0 no findings at or above
+                 them (the default otherwise). --report writes the session's report
+                 to FILE, in the format its extension names (.json, .md or .html),
+                 also with --no-history. Exit codes: 0 no findings at or above
                  --fail-on (default high), 1 such findings, 2 usage error, 3 timed
                  out or cancelled, 4 the diagnosis could not run.
   compare --conn NAME|ID --left a.sql --right b.sql [--database DB]
@@ -88,6 +90,14 @@ Commands:
                  it was recorded (SQL, runs, findings with their evidence, probes);
                  delete removes one session. Exit codes: 0 success, 1 not found or
                  history unavailable, 2 usage error.
+  report ID [--format json|md|html] [--out FILE]
+                 A recorded session as a report: json (the versioned report schema,
+                 docs/reports/session-report.schema.json), md (for tickets and pull
+                 requests) or html (one self-contained, printable file). The format
+                 defaults to --out's extension, else json; without --out the report
+                 goes to stdout. Reports never hold credentials; result rows appear
+                 only when the history kept result samples. Exit codes as for
+                 history.
   plan --estimated|--actual [--conn NAME|ID] [--database DB]
        [--file query.sql | --query SQL] [--format xml|json] [--out DIR] [--timeout SECONDS]
        [--no-history]
@@ -121,11 +131,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// Ctrl+C cancels the context; a running query is then cancelled on the server.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	return report(dispatch(ctx, args, stdout, stderr), stdout, stderr)
+	return exitCode(dispatch(ctx, args, stdout, stderr), stdout, stderr)
 }
 
-// report prints err as appropriate and returns the process exit code.
-func report(err error, stdout, stderr io.Writer) int {
+// exitCode prints err as appropriate and returns the process exit code.
+func exitCode(err error, stdout, stderr io.Writer) int {
 	var ee *exitError
 	switch {
 	case err == nil:
@@ -181,6 +191,8 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return cmdParse(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true, DisableHistory: true}, stdout, stderr)
 	case "history":
 		return cmdHistory(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout)
+	case "report":
+		return cmdReport(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
 	case "help":
 		return flag.ErrHelp
 	default:

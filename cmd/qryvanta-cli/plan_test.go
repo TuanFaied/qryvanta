@@ -35,7 +35,7 @@ func planCmd(t *testing.T, opts app.Options, args ...string) (stdout, stderr str
 	t.Helper()
 	var out, errOut bytes.Buffer
 	err := cmdPlan(context.Background(), args, opts, &out, &errOut)
-	code = report(err, &bytes.Buffer{}, &errOut)
+	code = exitCode(err, &bytes.Buffer{}, &errOut)
 	return out.String(), errOut.String(), code
 }
 

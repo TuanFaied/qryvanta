@@ -85,6 +85,7 @@ type Core struct {
 	allowWrites bool
 	hist        history
 	sessions    *session.Recorder
+	access      accessCache
 
 	mu  sync.RWMutex
 	cfg config.Config

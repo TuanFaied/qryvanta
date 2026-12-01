@@ -1,0 +1,516 @@
+{
+  "schemaVersion": "1.0",
+  "generator": {
+    "name": "Qryvanta",
+    "version": "1.0.0-test",
+    "commit": "abc1234"
+  },
+  "generatedAt": "2026-12-01T10:00:00Z",
+  "session": {
+    "id": "run-01",
+    "kind": "debug",
+    "title": "Employees missing from the department list",
+    "note": "Seen in ticket 42.",
+    "startedAt": "2026-12-01T09:30:00Z",
+    "updatedAt": "2026-12-01T09:35:00Z"
+  },
+  "query": {
+    "sql": "-- Question: list every employee with their department.\nSELECT e.EmployeeID, e.Name, d.Name AS Department\nFROM dbo.Employees AS e\nINNER JOIN dbo.Departments AS d ON d.DepartmentID = e.DepartmentID\nORDER BY e.EmployeeID;\n",
+    "stored": true
+  },
+  "connection": {
+    "name": "Fixtures",
+    "database": "QryvantaFixtures",
+    "server": {
+      "name": "SQLDEV01",
+      "productVersion": "16.0.4135.4",
+      "productLevel": "RTM",
+      "edition": "Developer Edition (64-bit)",
+      "engineEdition": 3,
+      "cloud": false
+    },
+    "writeAccess": {
+      "database": "QryvantaFixtures",
+      "level": "read_only",
+      "reasons": [],
+      "error": ""
+    }
+  },
+  "runs": [
+    {
+      "id": "run-01",
+      "startedAt": "2026-12-01T09:30:00Z",
+      "finishedAt": "2026-12-01T09:30:00.042Z",
+      "outcome": "succeeded",
+      "error": "",
+      "elapsedMs": 42,
+      "rows": 9,
+      "policy": {
+        "readOnly": true,
+        "timeoutSeconds": 30,
+        "maxRows": 10000,
+        "maxResultBytes": 67108864
+      },
+      "resultSets": [
+        {
+          "batch": 0,
+          "columns": [
+            "EmployeeID",
+            "Name",
+            "Department"
+          ],
+          "rows": 9
+        }
+      ],
+      "messages": [
+        {
+          "kind": "info",
+          "number": 0,
+          "severity": 0,
+          "state": 0,
+          "line": 0,
+          "procedure": "",
+          "text": "(9 rows affected)",
+          "batch": 0
+        }
+      ],
+      "samples": [
+        {
+          "resultSet": 0,
+          "columns": [
+            "EmployeeID",
+            "Name",
+            "Department"
+          ],
+          "rows": [
+            [
+              1,
+              "Ann",
+              "Sales"
+            ],
+            [
+              2,
+              "Bob",
+              "Sales"
+            ],
+            [
+              3,
+              "Cy",
+              "R\u0026D"
+            ]
+          ],
+          "truncated": true
+        }
+      ]
+    }
+  ],
+  "resultSamples": {
+    "included": true,
+    "note": "Result rows are included as the history kept them: the first rows of each result set only."
+  },
+  "diagnosis": {
+    "statements": 1,
+    "syntaxErrors": 0,
+    "planMode": "actual",
+    "steps": [
+      {
+        "step": "parse",
+        "status": "done",
+        "reason": "1 batch(es), 1 statement(s)."
+      },
+      {
+        "step": "runProbes",
+        "status": "done",
+        "reason": "1 probe(s) ran; 1 finding(s) dismissed."
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "QRY-JOIN-005",
+        "title": "INNER JOIN on a nullable column drops rows",
+        "explanation": "Employees whose DepartmentID is NULL, or names a missing department, have no match and are left out.",
+        "severity": "medium",
+        "classification": "confirmed",
+        "span": {
+          "offset": 130,
+          "length": 66,
+          "line": 4,
+          "column": 1
+        },
+        "evidence": [
+          {
+            "kind": "static",
+            "summary": "The join is an INNER JOIN.",
+            "static": {
+              "span": {
+                "offset": 130,
+                "length": 66,
+                "line": 4,
+                "column": 1
+              },
+              "text": "INNER JOIN dbo.Departments AS d ON d.DepartmentID = e.DepartmentID"
+            }
+          },
+          {
+            "kind": "metadata",
+            "summary": "DepartmentID allows NULL.",
+            "metadata": {
+              "object": "dbo.Employees",
+              "column": "DepartmentID",
+              "property": "nullable",
+              "value": "yes"
+            }
+          },
+          {
+            "kind": "plan",
+            "summary": "The join returned fewer rows than the employees scanned.",
+            "plan": {
+              "nodeId": 2,
+              "operator": "Hash Match",
+              "property": "ActualRows",
+              "value": "9",
+              "actual": true
+            }
+          },
+          {
+            "kind": "probe",
+            "summary": "3 employees have no department.",
+            "probe": {
+              "sql": "SELECT COUNT_BIG(*) FROM [dbo].[Employees] AS e WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Departments] AS d WHERE d.[DepartmentID] = e.[DepartmentID])",
+              "result": "3 rows"
+            }
+          }
+        ],
+        "correction": {
+          "description": "Keep every employee with a LEFT JOIN.",
+          "span": {
+            "offset": 130,
+            "length": 10,
+            "line": 4,
+            "column": 1
+          },
+          "replacement": "LEFT JOIN"
+        }
+      },
+      {
+        "ruleId": "QRY-COUNT-001",
+        "title": "A note with `backticks`, *stars* and \u003ctags\u003e",
+        "explanation": "",
+        "severity": "informational",
+        "classification": "potential",
+        "span": {
+          "offset": 182,
+          "length": 14,
+          "line": 4,
+          "column": 53
+        },
+        "evidence": [],
+        "correction": null
+      }
+    ],
+    "dismissed": [
+      {
+        "finding": {
+          "ruleId": "QRY-JOIN-003",
+          "title": "Join on non-key columns",
+          "explanation": "",
+          "severity": "medium",
+          "classification": "potential",
+          "span": {
+            "offset": 130,
+            "length": 66,
+            "line": 4,
+            "column": 1
+          },
+          "evidence": [],
+          "correction": null
+        },
+        "reason": "Every DepartmentID matches at most one department (measured)."
+      }
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "kind": "unmatched",
+        "title": "Employees without a matching department",
+        "proves": "How many rows the INNER JOIN drops.",
+        "sql": "SELECT COUNT_BIG(*) FROM [dbo].[Employees] AS e WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Departments] AS d WHERE d.[DepartmentID] = e.[DepartmentID])",
+        "params": [],
+        "findings": [
+          0
+        ],
+        "overBudget": false,
+        "ran": true,
+        "result": {
+          "elapsedMs": 3,
+          "error": "",
+          "summary": "3 employees have no matching department.",
+          "showsProblem": true,
+          "values": {
+            "total_rows": "12",
+            "unmatched_rows": "3"
+          }
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "fanOut",
+        "title": "Departments per DepartmentID",
+        "proves": "Whether the join can multiply rows.",
+        "sql": "SELECT TOP (1) COUNT_BIG(*) FROM [dbo].[Departments] GROUP BY [DepartmentID] ORDER BY 1 DESC",
+        "params": [],
+        "findings": [
+          1
+        ],
+        "overBudget": false,
+        "ran": false,
+        "result": null
+      }
+    ]
+  },
+  "plans": [
+    {
+      "source": "run",
+      "mode": "actual",
+      "batch": 0,
+      "statements": [
+        {
+          "text": "SELECT e.EmployeeID, e.Name, d.Name AS Department\nFROM dbo.Employees AS e\nINNER JOIN dbo.Departments AS d ON d.DepartmentID = e.DepartmentID\nORDER BY e.EmployeeID",
+          "type": "SELECT",
+          "estimated": {
+            "rows": 9,
+            "subtreeCost": 0.00836756
+          },
+          "actual": {
+            "elapsedMs": 0,
+            "cpuMs": 0
+          },
+          "degreeOfParallelism": 1,
+          "warnings": [],
+          "operators": 3,
+          "costliestOperators": [
+            {
+              "nodeId": 2,
+              "physicalOp": "Clustered Index Seek",
+              "logicalOp": "Clustered Index Seek",
+              "objects": [
+                "QryvantaSample.dbo.Departments (PK_Departments)"
+              ],
+              "estimated": {
+                "rows": 1,
+                "cost": 0.005,
+                "subtreeCost": 0.0050222
+              },
+              "actual": {
+                "rows": 9,
+                "executions": 12,
+                "elapsedMs": 0,
+                "logicalReads": 20
+              }
+            },
+            {
+              "nodeId": 1,
+              "physicalOp": "Clustered Index Scan",
+              "logicalOp": "Clustered Index Scan",
+              "objects": [
+                "QryvantaSample.dbo.Employees (PK_Employees)"
+              ],
+              "estimated": {
+                "rows": 12,
+                "cost": 0.0033,
+                "subtreeCost": 0.0032952
+              },
+              "actual": {
+                "rows": 12,
+                "executions": 1,
+                "elapsedMs": 0,
+                "logicalReads": 2
+              }
+            },
+            {
+              "nodeId": 0,
+              "physicalOp": "Nested Loops",
+              "logicalOp": "Inner Join",
+              "objects": [],
+              "estimated": {
+                "rows": 9,
+                "cost": 0.0001,
+                "subtreeCost": 0.00836756
+              },
+              "actual": {
+                "rows": 9,
+                "executions": 1,
+                "elapsedMs": 0,
+                "logicalReads": null
+              }
+            }
+          ],
+          "estimateGaps": []
+        }
+      ],
+      "error": ""
+    }
+  ],
+  "rowCounts": [
+    {
+      "batch": 0,
+      "line": 2,
+      "kind": "select",
+      "steps": [
+        {
+          "node": "n1",
+          "label": "dbo.Employees AS e",
+          "kind": "table",
+          "rows": 12,
+          "source": "probe",
+          "detail": "12 rows (probe).",
+          "changes": []
+        },
+        {
+          "node": "n2",
+          "label": "dbo.Departments AS d",
+          "kind": "table",
+          "rows": 4,
+          "source": "estimated",
+          "detail": "Estimated by the plan.",
+          "changes": []
+        },
+        {
+          "node": "n3",
+          "label": "INNER JOIN",
+          "kind": "join",
+          "rows": 9,
+          "source": "actual",
+          "detail": "Hash Match (node 2).",
+          "changes": [
+            {
+              "kind": "dropped",
+              "label": "−3 dbo.Employees rows",
+              "rows": 3,
+              "factor": null,
+              "source": "probe",
+              "detail": "3 employees have no matching department."
+            }
+          ]
+        },
+        {
+          "node": "n4",
+          "label": "Result",
+          "kind": "output",
+          "rows": null,
+          "source": "",
+          "detail": "Unavailable: nothing measured this step.",
+          "changes": []
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "comparedAt": "2026-12-01T09:35:00Z",
+      "left": {
+        "runId": "run-01",
+        "title": "01 buggy",
+        "rows": 9,
+        "truncated": false
+      },
+      "right": {
+        "runId": "run-02",
+        "title": "01 correct",
+        "rows": 12,
+        "truncated": false
+      },
+      "mode": "key",
+      "keys": [
+        "EmployeeID"
+      ],
+      "mapping": {},
+      "strings": "exact",
+      "equal": false,
+      "complete": true,
+      "incomplete": [],
+      "columns": [
+        {
+          "left": "EmployeeID",
+          "right": "EmployeeID",
+          "kind": "exact",
+          "key": true
+        },
+        {
+          "left": "Name",
+          "right": "Name",
+          "kind": "string",
+          "key": false
+        },
+        {
+          "left": "Department",
+          "right": "Department",
+          "kind": "string",
+          "key": false
+        }
+      ],
+      "onlyLeft": [],
+      "onlyRight": [],
+      "summary": {
+        "leftRows": 9,
+        "rightRows": 12,
+        "same": 9,
+        "added": 3,
+        "removed": 0,
+        "changed": 0,
+        "duplicateKeys": 0
+      },
+      "notes": [
+        "NULL equals NULL."
+      ],
+      "differencesKept": true,
+      "differences": [
+        {
+          "kind": "added",
+          "key": [
+            10
+          ],
+          "left": null,
+          "right": [
+            10,
+            "Jun",
+            null
+          ],
+          "changed": [],
+          "leftCount": 0,
+          "rightCount": 0
+        },
+        {
+          "kind": "added",
+          "key": [
+            11
+          ],
+          "left": null,
+          "right": [
+            11,
+            "Kim",
+            null
+          ],
+          "changed": [],
+          "leftCount": 0,
+          "rightCount": 0
+        },
+        {
+          "kind": "added",
+          "key": [
+            12
+          ],
+          "left": null,
+          "right": [
+            12,
+            "Lee",
+            null
+          ],
+          "changed": [],
+          "leftCount": 0,
+          "rightCount": 0
+        }
+      ]
+    }
+  ]
+}

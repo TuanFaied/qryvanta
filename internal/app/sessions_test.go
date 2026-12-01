@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/TuanFaied/qryvanta/internal/connection"
 	"github.com/TuanFaied/qryvanta/internal/executor"
@@ -129,5 +131,62 @@ func TestDiagnoseRecordsADebuggingSessionWithItsRun(t *testing.T) {
 	}
 	if list, _ := c.Sessions().List(ctx, storage.Filter{}); len(list) != 1 {
 		t.Fatalf("sessions = %d, want 1", len(list))
+	}
+}
+
+// countingAccess counts write-access checks.
+type countingAccess struct{ checks int }
+
+func (a *countingAccess) WriteAccess(_ context.Context, _ *sql.DB, database string) (connection.WriteAccess, error) {
+	a.checks++
+	return connection.WriteAccess{Database: database, Level: connection.AccessCanWrite,
+		Reasons: []connection.AccessReason{{Kind: "direct", Text: "db_datawriter"}}}, nil
+}
+
+func TestRunsRecordTheServerAndWriteAccessOnce(t *testing.T) {
+	ctx := context.Background()
+	c, conn := recordingCore(t)
+	access := &countingAccess{}
+	c.Pool().SetAccessChecker(access)
+	for _, id := range []string{"run-1", "run-2"} {
+		c.Run(ctx, RunOptions{ConnectionID: conn, RunID: id}, executor.Request{SQL: nullSQL, Limits: c.ExecutionLimits()}, &executor.Collector{})
+	}
+	for _, id := range []string{"run-1", "run-2"} {
+		d, err := c.Sessions().Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Connection == nil || d.Connection.Server == nil || d.Connection.Access == nil || d.Connection.Access.Level != connection.AccessCanWrite ||
+			d.Connection.Access.Database != "Sales" {
+			t.Fatalf("%s connection = %+v", id, d.Connection)
+		}
+	}
+	// The second run on the same database reuses the check.
+	if access.checks != 1 {
+		t.Fatalf("checked write access %d times, want 1", access.checks)
+	}
+}
+
+func TestDiagnosisDetailIsTheSessionWithoutTheHistory(t *testing.T) {
+	ctx := context.Background()
+	c, conn := recordingCore(t)
+	cfg := c.Config()
+	cfg.History.Enabled = false
+	if err := c.UpdateConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	opts := DiagnoseOptions{Target: AnalysisTarget{ConnectionID: conn}}
+	d, err := c.Diagnose(ctx, nullSQL, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail := c.DiagnosisDetail(ctx, &d, nullSQL, opts, started)
+	if detail.Session.ID != d.ID || detail.Session.Kind != "debug" || detail.Session.SQL != nullSQL || detail.Session.ConnectionName != "Fixture" ||
+		detail.Diagnosis == nil || len(detail.Diagnosis.Findings) != 1 || detail.Structure == nil || detail.Connection == nil {
+		t.Fatalf("detail = %+v", detail)
+	}
+	if _, err := c.Sessions().Get(ctx, d.ID); err == nil {
+		t.Fatal("DiagnosisDetail must not record anything")
 	}
 }

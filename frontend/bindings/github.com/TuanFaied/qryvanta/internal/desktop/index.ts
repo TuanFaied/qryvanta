@@ -40,6 +40,7 @@ export type {
     DatabasesResult,
     DiagnosisEvent,
     ExecutionEvent,
+    ExportResult,
     FileDocument,
     HistoryFilter,
     HistoryResult,

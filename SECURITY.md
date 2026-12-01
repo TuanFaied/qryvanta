@@ -37,14 +37,22 @@ Qryvanta connects to your databases with your credentials, so it is designed to 
   Nothing is uploaded. `--no-history` skips one CLI command; the History panel and
   `qryvanta-cli history delete` delete single sessions.
   - **The file contains SQL text** (queries, probe SQL, execution plans and finding details), plus
-    connection profile names and IDs, database names, timings, row counts and findings.
+    connection profile names and IDs, database names, server names and versions, the login's
+    write access (not the login itself), timings, row counts, findings, and the counts of result
+    comparisons.
     Settings > History > *Store SQL text* turns this off, and then no SQL text is stored at all.
   - **Result rows are not stored,** unless you turn on *Store result samples*. That setting is off
-    by default, and samples are capped.
+    by default, and samples are capped. The rows a comparison found different follow the same
+    setting.
   - **Passwords and connection strings are never stored** in it.
   - Old sessions are deleted after 30 days, or beyond 500 sessions; both are configurable.
     *Clear history* deletes everything and compacts the file.
   - Turning history off stops recording; the file stays until you clear or delete it.
+- **Session reports** (JSON, Markdown, HTML) are written only where you save them. They hold what
+  the session recorded: SQL text, findings, probe SQL and results, and result rows only if
+  result samples were stored. They never hold passwords, connection strings or the login. HTML
+  reports have no scripts and load nothing from outside the file. Review a report before sharing
+  it: its SQL and probe results can contain data.
 - Generated query changes are never executed automatically.
 - No telemetry. Nothing is sent anywhere except to the databases you connect to.
 - The desktop webview runs under a strict Content-Security-Policy: no inline or external

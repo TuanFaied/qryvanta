@@ -16,7 +16,7 @@ func historyCmd(t *testing.T, opts app.Options, args ...string) (stdout, stderr 
 	t.Helper()
 	var out, errOut bytes.Buffer
 	err := cmdHistory(context.Background(), args, opts, &out)
-	code = report(err, &bytes.Buffer{}, &errOut)
+	code = exitCode(err, &bytes.Buffer{}, &errOut)
 	return out.String(), errOut.String(), code
 }
 

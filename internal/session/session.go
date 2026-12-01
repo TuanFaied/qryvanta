@@ -19,6 +19,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/TuanFaied/qryvanta/internal/compare"
+	"github.com/TuanFaied/qryvanta/internal/connection"
 	"github.com/TuanFaied/qryvanta/internal/diagnostics"
 	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
@@ -35,9 +37,68 @@ var ErrNotFound = storage.ErrNotFound
 
 // Artifact kinds.
 const (
-	artifactDiagnosis = "diagnosis"
-	artifactStructure = "structure"
+	artifactDiagnosis   = "diagnosis"
+	artifactStructure   = "structure"
+	artifactConnection  = "connection"
+	artifactComparisons = "comparisons"
 )
+
+// MaxComparisons is how many comparisons a session keeps; older ones are dropped first.
+const MaxComparisons = 20
+
+// Server is the server a session ran on, as it reported itself. It never holds credentials or
+// the login.
+type Server struct {
+	Name           string `json:"name"`
+	ProductVersion string `json:"productVersion"`
+	ProductLevel   string `json:"productLevel"`
+	Edition        string `json:"edition"`
+	EngineEdition  int    `json:"engineEdition"`
+	Cloud          bool   `json:"cloud"`
+}
+
+// ServerOf keeps what a session records of a connection's server information.
+func ServerOf(info connection.ServerInfo) *Server {
+	return &Server{Name: info.ServerName, ProductVersion: info.ProductVersion, ProductLevel: info.ProductLevel,
+		Edition: info.Edition, EngineEdition: info.EngineEdition, Cloud: info.Cloud}
+}
+
+// Connection is what a session records about where it ran: the server, and what the login could
+// change in the database (D5). Either may be nil when it was not known.
+type Connection struct {
+	Server *Server                 `json:"server"`
+	Access *connection.WriteAccess `json:"access"`
+}
+
+// ComparisonSide is one compared result.
+type ComparisonSide struct {
+	// RunID is the run whose result was compared (empty when it was not a recorded run).
+	RunID string `json:"runId"`
+	// Title is the tab's title when compared.
+	Title     string `json:"title"`
+	Rows      int    `json:"rows"`
+	Truncated bool   `json:"truncated"`
+}
+
+// ComparisonOptions are how two results were compared.
+type ComparisonOptions struct {
+	Keys    []string          `json:"keys"`
+	Columns []string          `json:"columns"`
+	Mapping map[string]string `json:"mapping"`
+	Strings string            `json:"strings"`
+}
+
+// Comparison is a result comparison, as recorded. Its differences hold result values, so they
+// are kept only with result samples on (capped like samples); DifferencesKept says so.
+type Comparison struct {
+	ComparedAt time.Time         `json:"comparedAt"`
+	Left       ComparisonSide    `json:"left"`
+	Right      ComparisonSide    `json:"right"`
+	Options    ComparisonOptions `json:"options"`
+	Result     compare.Result    `json:"result"`
+	// DifferencesKept is false when the differing rows were left out (result samples off).
+	DifferencesKept bool `json:"differencesKept"`
+}
 
 // Policy is the execution policy and limits a run used.
 type Policy struct {
@@ -70,6 +131,8 @@ type Run struct {
 	// Samples are result rows offered for the history's result samples; they are stored only
 	// when the user enabled samples, and capped.
 	Samples []storage.ResultSet
+	// Connection is the server and write access, when known.
+	Connection *Connection
 }
 
 // Step is one step of a diagnosis, as it ended.
@@ -114,6 +177,8 @@ type Meta struct {
 	ConnectionName string
 	Database       string
 	SQL            string
+	// Connection is the server and write access, when known.
+	Connection *Connection
 }
 
 // Recorder records and reads sessions. Its store and policy are read on each call, so it
@@ -174,12 +239,71 @@ func (r *Recorder) RecordRun(ctx context.Context, run Run) error {
 	for _, pl := range run.Plans {
 		plans = append(plans, storage.Plan{Mode: string(pl.Mode), Batch: pl.Batch, XML: pl.XML})
 	}
-	return s.SaveRun(ctx, storage.Run{
+	if err := s.SaveRun(ctx, storage.Run{
 		ID: run.ID, SessionID: run.SessionID, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt,
 		ConnectionID: run.ConnectionID, ConnectionName: run.ConnectionName, Database: run.Database, SQL: run.SQL,
 		Outcome: string(run.Summary.Outcome), Error: run.Summary.Error, ElapsedMs: run.Summary.ElapsedMs, Rows: int64(run.Summary.TotalRows),
 		Plans: plans, Results: run.Samples, Policy: policy, Messages: msgs, ResultSets: setsJSON,
-	}, p)
+	}, p); err != nil {
+		return err
+	}
+	return setConnection(ctx, s, run.SessionID, run.Connection)
+}
+
+// setConnection records where a session ran (replacing what was recorded before).
+func setConnection(ctx context.Context, s *storage.Store, id string, c *Connection) error {
+	if c == nil || (c.Server == nil && c.Access == nil) {
+		return nil
+	}
+	data, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return s.SetArtifact(ctx, id, artifactConnection, data, -1)
+}
+
+// RecordComparison adds a comparison to a session (which must exist). The differing rows hold
+// result values: they are kept only with result samples on, and at most the samples' row cap.
+func (r *Recorder) RecordComparison(ctx context.Context, sessionID string, c Comparison) error {
+	s, p, err := r.open()
+	if err != nil {
+		return err
+	}
+	if _, err := s.Session(ctx, sessionID); err != nil {
+		return err
+	}
+	c.Result.Aligned = nil
+	c.DifferencesKept = p.StoreResultSamples
+	if !p.StoreResultSamples {
+		c.Result.Rows = []compare.RowDiff{}
+		dups := make([]compare.DuplicateKey, len(c.Result.DuplicateKeys))
+		for i, d := range c.Result.DuplicateKeys {
+			d.Key = nil
+			dups[i] = d
+		}
+		c.Result.DuplicateKeys = dups
+	} else if limit := p.SampleMaxRows; limit > 0 && len(c.Result.Rows) > limit {
+		c.Result.Rows = c.Result.Rows[:limit]
+	}
+	artifacts, err := s.Artifacts(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	var list []Comparison
+	if data, ok := artifacts[artifactComparisons]; ok {
+		if err := json.Unmarshal(data, &list); err != nil {
+			return fmt.Errorf("session %s comparisons: %w", sessionID, err)
+		}
+	}
+	list = append(list, c)
+	if len(list) > MaxComparisons {
+		list = list[len(list)-MaxComparisons:]
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	return s.SetArtifact(ctx, sessionID, artifactComparisons, data, -1)
 }
 
 // RecordDiagnosis stores (or replaces) a debugging session's diagnosis and query structure.
@@ -201,6 +325,9 @@ func (r *Recorder) RecordDiagnosis(ctx context.Context, m Meta, d Diagnosis, st 
 		return err
 	}
 	if err := s.SetArtifact(ctx, m.ID, artifactDiagnosis, data, len(d.Findings)); err != nil {
+		return err
+	}
+	if err := setConnection(ctx, s, m.ID, m.Connection); err != nil {
 		return err
 	}
 	// The structure quotes the query's clauses: it is kept only with SQL text.
@@ -342,6 +469,10 @@ type Detail struct {
 	Diagnosis *Diagnosis `json:"diagnosis"`
 	// Structure is nil when it was not recorded (a plain run, or SQL text not stored).
 	Structure *Structure `json:"structure"`
+	// Connection is nil when the server was not known.
+	Connection *Connection `json:"connection"`
+	// Comparisons are the result comparisons recorded with the session, oldest first.
+	Comparisons []Comparison `json:"comparisons"`
 }
 
 // List returns the sessions matching f, newest first.
@@ -371,7 +502,7 @@ func (r *Recorder) Get(ctx context.Context, id string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
-	d := Detail{Session: recordOf(st), Runs: []RunRecord{}}
+	d := Detail{Session: recordOf(st), Runs: []RunRecord{}, Comparisons: []Comparison{}}
 	runs, err := s.Runs(ctx, id)
 	if err != nil {
 		return Detail{}, err
@@ -416,6 +547,18 @@ func (r *Recorder) Get(ctx context.Context, id string) (Detail, error) {
 		}
 		d.Structure = &st
 	}
+	if data, ok := artifacts[artifactConnection]; ok {
+		var c Connection
+		if err := json.Unmarshal(data, &c); err != nil {
+			return Detail{}, fmt.Errorf("session %s connection: %w", id, err)
+		}
+		d.Connection = &c
+	}
+	if data, ok := artifacts[artifactComparisons]; ok {
+		if err := json.Unmarshal(data, &d.Comparisons); err != nil {
+			return Detail{}, fmt.Errorf("session %s comparisons: %w", id, err)
+		}
+	}
 	return d, nil
 }
 
@@ -442,4 +585,13 @@ func (r *Recorder) SetNote(ctx context.Context, id, title, note string) error {
 		return err
 	}
 	return s.SetNote(ctx, id, title, note)
+}
+
+// DetailOf is a debugging session built in memory (not read from the history), as Get would
+// return it after recording m, d and st.
+func DetailOf(m Meta, d Diagnosis, st *Structure, updated time.Time) Detail {
+	d = normalize(d)
+	rec := SessionRecord{ID: m.ID, Kind: storage.KindDebug, StartedAt: m.StartedAt, UpdatedAt: updated, ConnectionID: m.ConnectionID,
+		ConnectionName: m.ConnectionName, Database: m.Database, SQL: m.SQL, HasSQL: m.SQL != "", Findings: len(d.Findings)}
+	return Detail{Session: rec, Runs: []RunRecord{}, Diagnosis: &d, Structure: st, Connection: m.Connection, Comparisons: []Comparison{}}
 }

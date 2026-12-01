@@ -132,6 +132,52 @@ describe("HistoryPanel", () => {
     expect(await within(dialog).findByText("Saved.")).toBeInTheDocument();
   });
 
+  it("exports a session as a report in the chosen format", async () => {
+    vi.spyOn(backend, "historyList").mockResolvedValue({ error: "", sessions: [record("Employees", { kind: "debug", findings: 1 })] });
+    const detail = {
+      ...debugDetail(),
+      connection: {
+        server: { name: "SQLDEV01", productVersion: "16.0.4135.4", productLevel: "RTM", edition: "Developer Edition (64-bit)", engineEdition: 3, cloud: false },
+        access: { database: "Sales", level: "read_only", reasons: [], error: "" },
+      },
+      comparisons: [
+        {
+          left: { runId: "r1", title: "Buggy", rows: 9, truncated: false },
+          right: { runId: "r2", title: "Fixed", rows: 12, truncated: false },
+          result: { equal: false, summary: { added: 3, removed: 0, changed: 0 } },
+        },
+      ],
+    } as unknown as RecordedSession;
+    vi.spyOn(backend, "historySession").mockResolvedValue({ error: "", detail });
+    const exportReport = vi
+      .spyOn(backend, "exportHistoryReport")
+      .mockResolvedValueOnce({ cancelled: false, path: "D:/reports/employees.md", error: "" })
+      .mockResolvedValueOnce({ cancelled: true, path: "", error: "" })
+      .mockResolvedValueOnce({ cancelled: false, path: "", error: "Could not save x.html: disk full" });
+    const user = userEvent.setup();
+    render(<HistoryPanel onRerun={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Open SELECT * FROM dbo.Employees" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Server")).toHaveTextContent("SQLDEV01 · Developer Edition (64-bit) 16.0.4135.4 · write access: read-only");
+    expect(within(dialog).getByText(/1 comparison recorded: Buggy vs Fixed \(3 added, 0 removed, 0 changed\)/)).toBeInTheDocument();
+
+    const exportAs = async (label: string) => {
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Export report/ }));
+      await user.click(await screen.findByRole("menuitem", { name: new RegExp(label) }));
+    };
+    await exportAs("Markdown");
+    await waitFor(() => expect(exportReport).toHaveBeenCalledWith("Employees", "md"));
+    expect(await screen.findByRole("status")).toHaveTextContent("Report saved to D:/reports/employees.md");
+
+    await exportAs("JSON");
+    await waitFor(() => expect(exportReport).toHaveBeenLastCalledWith("Employees", "json"));
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+
+    await exportAs("HTML");
+    await waitFor(() => expect(exportReport).toHaveBeenLastCalledWith("Employees", "html"));
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("disk full");
+  });
+
   it("reruns a session's SQL", async () => {
     vi.spyOn(backend, "historyList").mockResolvedValue({ error: "", sessions: [record("Orders"), record("Hidden", { hasSql: false, sql: "" })] });
     const onRerun = vi.fn();

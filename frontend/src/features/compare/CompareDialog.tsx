@@ -14,7 +14,7 @@ type Mode = "multiset" | "key" | "columns";
 export function sideOf(tab: EditorTab, run: Run | null | undefined): ComparisonSide | null {
   const rs = run?.status === "finished" ? run.resultSets[0] : undefined;
   if (!run || !rs) return null;
-  return { tabId: tab.id, title: tab.title, columns: rs.columns, rows: rs.rows, truncated: run.summary?.outcome === Outcome.OutcomeTruncated };
+  return { tabId: tab.id, runId: run.runId, title: tab.title, columns: rs.columns, rows: rs.rows, truncated: run.summary?.outcome === Outcome.OutcomeTruncated };
 }
 
 /** Starts a run of a tab's whole text and resolves when it finishes (null when another run of

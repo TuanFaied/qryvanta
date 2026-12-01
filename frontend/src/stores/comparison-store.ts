@@ -31,8 +31,8 @@ export const useComparisonStore = create<ComparisonState>((set) => ({
     set({ left, right, options, result: null, error: null, running: true });
     try {
       const c = await backend.compareResults(
-        { columns: left.columns, rows: left.rows, truncated: left.truncated },
-        { columns: right.columns, rows: right.rows, truncated: right.truncated },
+        { columns: left.columns, rows: left.rows, truncated: left.truncated, runId: left.runId, title: left.title },
+        { columns: right.columns, rows: right.rows, truncated: right.truncated, runId: right.runId, title: right.title },
         options,
       );
       if (id !== counter) return false;

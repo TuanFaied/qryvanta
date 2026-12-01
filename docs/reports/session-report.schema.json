@@ -1,0 +1,538 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TuanFaied/qryvanta/blob/main/docs/reports/session-report.schema.json",
+  "title": "Qryvanta session report",
+  "description": "A Qryvanta debugging session or run, as recorded. Schema version 1.0: additive changes bump the minor version; breaking changes bump the major version and are listed in the CHANGELOG.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generator", "generatedAt", "session", "query", "connection", "runs", "resultSamples", "diagnosis", "plans", "rowCounts", "comparisons"],
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^1\\.[0-9]+$", "description": "major.minor; readers accept any 1.x." },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "commit"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "commit": { "type": "string" }
+      }
+    },
+    "generatedAt": { "$ref": "#/$defs/time" },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "title", "note", "startedAt", "updatedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["run", "debug"] },
+        "title": { "type": "string" },
+        "note": { "type": "string" },
+        "startedAt": { "$ref": "#/$defs/time" },
+        "updatedAt": { "$ref": "#/$defs/time" }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sql", "stored"],
+      "properties": {
+        "sql": { "type": "string", "description": "Empty when stored is false." },
+        "stored": { "type": "boolean", "description": "False when the history kept no SQL text." }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "description": "Where the session ran. Never credentials, a connection string or the login.",
+      "additionalProperties": false,
+      "required": ["name", "database", "server", "writeAccess"],
+      "properties": {
+        "name": { "type": "string" },
+        "database": { "type": "string" },
+        "server": { "anyOf": [{ "$ref": "#/$defs/server" }, { "type": "null" }] },
+        "writeAccess": { "anyOf": [{ "$ref": "#/$defs/writeAccess" }, { "type": "null" }] }
+      }
+    },
+    "runs": { "type": "array", "items": { "$ref": "#/$defs/run" } },
+    "resultSamples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["included", "note"],
+      "properties": {
+        "included": { "type": "boolean", "description": "True when runs carry result rows (samples)." },
+        "note": { "type": "string" }
+      }
+    },
+    "diagnosis": { "anyOf": [{ "$ref": "#/$defs/diagnosis" }, { "type": "null" }] },
+    "plans": { "type": "array", "items": { "$ref": "#/$defs/plan" } },
+    "rowCounts": { "type": "array", "items": { "$ref": "#/$defs/rowCountStatement" } },
+    "comparisons": { "type": "array", "items": { "$ref": "#/$defs/comparison" } }
+  },
+  "$defs": {
+    "time": { "type": "string", "format": "date-time" },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "optionalNumber": { "type": ["number", "null"] },
+    "values": { "type": ["array", "null"], "description": "Result values, as JSON (null for SQL NULL)." },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["offset", "length", "line", "column"],
+      "properties": {
+        "offset": { "type": "integer" },
+        "length": { "type": "integer" },
+        "line": { "type": "integer" },
+        "column": { "type": "integer" }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "productVersion", "productLevel", "edition", "engineEdition", "cloud"],
+      "properties": {
+        "name": { "type": "string" },
+        "productVersion": { "type": "string" },
+        "productLevel": { "type": "string" },
+        "edition": { "type": "string" },
+        "engineEdition": { "type": "integer" },
+        "cloud": { "type": "boolean" }
+      }
+    },
+    "writeAccess": {
+      "type": "object",
+      "description": "What the login could change in the database. Guidance, not a guarantee.",
+      "additionalProperties": false,
+      "required": ["database", "level", "reasons", "error"],
+      "properties": {
+        "database": { "type": "string" },
+        "level": { "enum": ["read_only", "may_write", "can_write", "unknown"] },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "text"],
+            "properties": { "kind": { "enum": ["direct", "indirect"] }, "text": { "type": "string" } }
+          }
+        },
+        "error": { "type": "string" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "startedAt", "finishedAt", "outcome", "error", "elapsedMs", "rows", "policy", "resultSets", "messages", "samples"],
+      "properties": {
+        "id": { "type": "string" },
+        "startedAt": { "$ref": "#/$defs/time" },
+        "finishedAt": { "$ref": "#/$defs/time" },
+        "outcome": { "type": "string", "description": "succeeded, failed, truncated, cancelled, timedOut or refused." },
+        "error": { "type": "string" },
+        "elapsedMs": { "type": "integer" },
+        "rows": { "type": "integer" },
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["readOnly", "timeoutSeconds", "maxRows", "maxResultBytes"],
+          "properties": {
+            "readOnly": { "type": "boolean" },
+            "timeoutSeconds": { "type": "integer" },
+            "maxRows": { "type": "integer" },
+            "maxResultBytes": { "type": "integer" }
+          }
+        },
+        "resultSets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["batch", "columns", "rows"],
+            "properties": { "batch": { "type": "integer" }, "columns": { "$ref": "#/$defs/strings" }, "rows": { "type": "integer" } }
+          }
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "number", "severity", "state", "line", "procedure", "text", "batch"],
+            "properties": {
+              "kind": { "enum": ["info", "error"] },
+              "number": { "type": "integer" },
+              "severity": { "type": "integer" },
+              "state": { "type": "integer" },
+              "line": { "type": "integer" },
+              "procedure": { "type": "string" },
+              "text": { "type": "string" },
+              "batch": { "type": "integer" }
+            }
+          }
+        },
+        "samples": {
+          "type": "array",
+          "description": "Result rows; empty unless the history kept result samples.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["resultSet", "columns", "rows", "truncated"],
+            "properties": {
+              "resultSet": { "type": "integer" },
+              "columns": { "$ref": "#/$defs/strings" },
+              "rows": { "type": "array", "items": { "type": "array" } },
+              "truncated": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "diagnosis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statements", "syntaxErrors", "planMode", "steps", "findings", "dismissed", "probes"],
+      "properties": {
+        "statements": { "type": "integer" },
+        "syntaxErrors": { "type": "integer" },
+        "planMode": { "type": "string", "description": "estimated, actual, or empty when no plan was read." },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["step", "status", "reason"],
+            "properties": { "step": { "type": "string" }, "status": { "type": "string" }, "reason": { "type": "string" } }
+          }
+        },
+        "findings": { "type": "array", "description": "Most severe first.", "items": { "$ref": "#/$defs/finding" } },
+        "dismissed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["finding", "reason"],
+            "properties": { "finding": { "$ref": "#/$defs/finding" }, "reason": { "type": "string" } }
+          }
+        },
+        "probes": { "type": "array", "items": { "$ref": "#/$defs/probe" } }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "title", "explanation", "severity", "classification", "span", "evidence", "correction"],
+      "properties": {
+        "ruleId": { "type": "string" },
+        "title": { "type": "string" },
+        "explanation": { "type": "string" },
+        "severity": { "enum": ["critical", "high", "medium", "low", "informational"] },
+        "classification": { "enum": ["confirmed", "potential", "optimization"] },
+        "span": { "$ref": "#/$defs/span" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+        "correction": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description", "span", "replacement"],
+              "properties": { "description": { "type": "string" }, "span": { "$ref": "#/$defs/span" }, "replacement": { "type": "string" } }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "summary"],
+      "properties": {
+        "kind": { "enum": ["static", "metadata", "plan", "probe"] },
+        "summary": { "type": "string" },
+        "static": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["span", "text"],
+          "properties": { "span": { "$ref": "#/$defs/span" }, "text": { "type": "string" } }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["object", "column", "property", "value"],
+          "properties": { "object": { "type": "string" }, "column": { "type": "string" }, "property": { "type": "string" }, "value": { "type": "string" } }
+        },
+        "plan": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nodeId", "operator", "property", "value", "actual"],
+          "properties": {
+            "nodeId": { "type": "integer" },
+            "operator": { "type": "string" },
+            "property": { "type": "string" },
+            "value": { "type": "string" },
+            "actual": { "type": "boolean", "description": "True for a measured (actual plan) value, false for an estimate." }
+          }
+        },
+        "probe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sql", "result"],
+          "properties": { "sql": { "type": "string" }, "result": { "type": "string" } }
+        }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "title", "proves", "sql", "params", "findings", "overBudget", "ran", "result"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "type": "string" },
+        "title": { "type": "string" },
+        "proves": { "type": "string" },
+        "sql": { "type": "string" },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "value"],
+            "properties": { "name": { "type": "string" }, "value": { "type": "string" } }
+          }
+        },
+        "findings": { "type": "array", "description": "Indexes into diagnosis.findings.", "items": { "type": "integer" } },
+        "overBudget": { "type": "boolean" },
+        "ran": { "type": "boolean", "description": "True when the user approved the probe and it ran." },
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["elapsedMs", "error", "summary", "showsProblem", "values"],
+              "properties": {
+                "elapsedMs": { "type": "integer" },
+                "error": { "type": "string" },
+                "summary": { "type": "string" },
+                "showsProblem": { "type": "boolean" },
+                "values": { "type": "object", "additionalProperties": { "type": "string" } }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "mode", "batch", "statements", "error"],
+      "properties": {
+        "source": { "enum": ["run", "diagnosis"] },
+        "mode": { "enum": ["estimated", "actual"] },
+        "batch": { "type": "integer" },
+        "statements": { "type": "array", "items": { "$ref": "#/$defs/planStatement" } },
+        "error": { "type": "string" }
+      }
+    },
+    "planStatement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "type", "estimated", "actual", "degreeOfParallelism", "warnings", "operators", "costliestOperators", "estimateGaps"],
+      "properties": {
+        "text": { "type": "string" },
+        "type": { "type": "string" },
+        "estimated": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rows", "subtreeCost"],
+          "properties": { "rows": { "$ref": "#/$defs/optionalNumber" }, "subtreeCost": { "$ref": "#/$defs/optionalNumber" } }
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["elapsedMs", "cpuMs"],
+              "properties": { "elapsedMs": { "$ref": "#/$defs/optionalNumber" }, "cpuMs": { "$ref": "#/$defs/optionalNumber" } }
+            },
+            { "type": "null" }
+          ]
+        },
+        "degreeOfParallelism": { "type": ["integer", "null"] },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "text"],
+            "properties": { "kind": { "type": "string" }, "text": { "type": "string" } }
+          }
+        },
+        "operators": { "type": "integer" },
+        "costliestOperators": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/operator" } },
+        "estimateGaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["nodeId", "physicalOp", "estimatedRows", "actualRows", "factor", "under"],
+            "properties": {
+              "nodeId": { "type": "integer" },
+              "physicalOp": { "type": "string" },
+              "estimatedRows": { "type": "number" },
+              "actualRows": { "type": "number" },
+              "factor": { "type": "number" },
+              "under": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "physicalOp", "logicalOp", "objects", "estimated", "actual"],
+      "properties": {
+        "nodeId": { "type": "integer" },
+        "physicalOp": { "type": "string" },
+        "logicalOp": { "type": "string" },
+        "objects": { "$ref": "#/$defs/strings" },
+        "estimated": {
+          "type": "object",
+          "description": "The optimizer's estimates.",
+          "additionalProperties": false,
+          "required": ["rows", "cost", "subtreeCost"],
+          "properties": {
+            "rows": { "$ref": "#/$defs/optionalNumber" },
+            "cost": { "$ref": "#/$defs/optionalNumber" },
+            "subtreeCost": { "$ref": "#/$defs/optionalNumber" }
+          }
+        },
+        "actual": {
+          "description": "Measured values (actual plans only); null in estimated plans.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rows", "executions", "elapsedMs", "logicalReads"],
+              "properties": {
+                "rows": { "$ref": "#/$defs/optionalNumber" },
+                "executions": { "$ref": "#/$defs/optionalNumber" },
+                "elapsedMs": { "$ref": "#/$defs/optionalNumber" },
+                "logicalReads": { "$ref": "#/$defs/optionalNumber" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "rowCountSource": { "enum": ["probe", "actual", "estimated", ""] },
+    "rowCountStatement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["batch", "line", "kind", "steps"],
+      "properties": {
+        "batch": { "type": "integer" },
+        "line": { "type": "integer" },
+        "kind": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["node", "label", "kind", "rows", "source", "detail", "changes"],
+            "properties": {
+              "node": { "type": "string" },
+              "label": { "type": "string" },
+              "kind": { "type": "string" },
+              "rows": { "$ref": "#/$defs/optionalNumber", "description": "Null when nothing measured the step." },
+              "source": { "$ref": "#/$defs/rowCountSource" },
+              "detail": { "type": "string" },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "label", "rows", "factor", "source", "detail"],
+                  "properties": {
+                    "kind": { "enum": ["dropped", "multiplied", "missed"] },
+                    "label": { "type": "string" },
+                    "rows": { "$ref": "#/$defs/optionalNumber" },
+                    "factor": { "$ref": "#/$defs/optionalNumber" },
+                    "source": { "$ref": "#/$defs/rowCountSource" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "comparisonSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "title", "rows", "truncated"],
+      "properties": { "runId": { "type": "string" }, "title": { "type": "string" }, "rows": { "type": "integer" }, "truncated": { "type": "boolean" } }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comparedAt", "left", "right", "mode", "keys", "mapping", "strings", "equal", "complete", "incomplete", "columns", "onlyLeft", "onlyRight", "summary", "notes", "differencesKept", "differences"],
+      "properties": {
+        "comparedAt": { "$ref": "#/$defs/time" },
+        "left": { "$ref": "#/$defs/comparisonSide" },
+        "right": { "$ref": "#/$defs/comparisonSide" },
+        "mode": { "enum": ["multiset", "columns", "key"] },
+        "keys": { "$ref": "#/$defs/strings" },
+        "mapping": { "type": "object", "additionalProperties": { "type": "string" } },
+        "strings": { "enum": ["exact", "caseInsensitive"] },
+        "equal": { "type": "boolean" },
+        "complete": { "type": "boolean" },
+        "incomplete": { "$ref": "#/$defs/strings" },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["left", "right", "kind", "key"],
+            "properties": { "left": { "type": "string" }, "right": { "type": "string" }, "kind": { "type": "string" }, "key": { "type": "boolean" } }
+          }
+        },
+        "onlyLeft": { "$ref": "#/$defs/strings" },
+        "onlyRight": { "$ref": "#/$defs/strings" },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["leftRows", "rightRows", "same", "added", "removed", "changed", "duplicateKeys"],
+          "properties": {
+            "leftRows": { "type": "integer" },
+            "rightRows": { "type": "integer" },
+            "same": { "type": "integer" },
+            "added": { "type": "integer" },
+            "removed": { "type": "integer" },
+            "changed": { "type": "integer" },
+            "duplicateKeys": { "type": "integer" }
+          }
+        },
+        "notes": { "$ref": "#/$defs/strings" },
+        "differencesKept": { "type": "boolean", "description": "False when the history kept no result samples: differences is then empty." },
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "key", "left", "right", "changed", "leftCount", "rightCount"],
+            "properties": {
+              "kind": { "enum": ["added", "removed", "changed"] },
+              "key": { "type": "array" },
+              "left": { "$ref": "#/$defs/values" },
+              "right": { "$ref": "#/$defs/values" },
+              "changed": { "$ref": "#/$defs/strings" },
+              "leftCount": { "type": "integer" },
+              "rightCount": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
