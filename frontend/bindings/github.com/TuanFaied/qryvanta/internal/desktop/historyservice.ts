@@ -35,6 +35,14 @@ export function Delete(id: string): $CancellablePromise<string> {
 }
 
 /**
+ * ExportReport asks where to save a session's report and writes it there, in format (json, md or
+ * html). The report is built from the session as recorded (internal/report).
+ */
+export function ExportReport(id: string, format: string): $CancellablePromise<$models.ExportResult> {
+    return $Call.ByID(3738419514, id, format);
+}
+
+/**
  * Get returns a session exactly as it was recorded; nothing is recomputed.
  */
 export function Get(id: string): $CancellablePromise<$models.SessionDetail> {

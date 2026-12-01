@@ -3,13 +3,21 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/TuanFaied/qryvanta/internal/app"
 	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
+	"github.com/TuanFaied/qryvanta/internal/report"
 )
 
 func jsonOf(t *testing.T, v any) string {
@@ -68,5 +76,54 @@ func TestDiagnoseIsRecordedAndReopenedUnchanged(t *testing.T) {
 	}
 	if len(got.Runs[0].Plans) == 0 || got.Diagnosis.PlanMode != "actual" {
 		t.Fatalf("plans: run %d, diagnosis mode %q", len(got.Runs[0].Plans), got.Diagnosis.PlanMode)
+	}
+
+	// Its report (#82) holds the server, the login's write access, the findings, the probe results
+	// and the actual plan, validates against the published schema, and holds no credentials.
+	if got.Connection == nil || got.Connection.Server == nil || got.Connection.Access == nil {
+		t.Fatalf("connection = %+v", got.Connection)
+	}
+	r := report.Build(got, report.ThisBuild(), time.Now())
+	if r.Diagnosis == nil || len(r.Diagnosis.Findings) != len(d.Findings) || len(r.Plans) == 0 || r.Plans[0].Mode != "actual" ||
+		r.Connection.WriteAccess == nil || r.Connection.Server.ProductVersion == "" {
+		t.Fatalf("report = %+v", r)
+	}
+	ran := 0
+	for _, p := range r.Diagnosis.Probes {
+		if p.Ran {
+			ran++
+		}
+	}
+	if ran != len(d.ProbeRun.Results) {
+		t.Fatalf("report probes ran = %d, want %d", ran, len(d.ProbeRun.Results))
+	}
+	schemaPath, err := filepath.Abs(filepath.Join("..", "..", "docs", "reports", "session-report.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := jsonschema.NewCompiler()
+	c.AssertFormat()
+	schema, err := c.Compile(schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	password := os.Getenv("QRYVANTA_TEST_MSSQL_PASSWORD")
+	for _, f := range []report.Format{report.JSON, report.Markdown, report.HTML} {
+		var b bytes.Buffer
+		if err := report.Write(&b, r, f); err != nil {
+			t.Fatal(err)
+		}
+		if password != "" && strings.Contains(b.String(), password) {
+			t.Fatalf("the %s report contains the password", f)
+		}
+		if f == report.JSON {
+			v, err := jsonschema.UnmarshalJSON(&b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := schema.Validate(v); err != nil {
+				t.Fatalf("the report does not validate: %v", err)
+			}
+		}
 	}
 }

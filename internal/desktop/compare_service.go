@@ -2,14 +2,18 @@ package desktop
 
 import (
 	"context"
+	"time"
 
 	"github.com/TuanFaied/qryvanta/internal/app"
 	"github.com/TuanFaied/qryvanta/internal/compare"
 	"github.com/TuanFaied/qryvanta/internal/executor"
+	"github.com/TuanFaied/qryvanta/internal/session"
 )
 
 // CompareService compares two results for the comparison viewer (architecture D6a, D9). The
-// results come from the frontend, which keeps run rows in memory only (D9c); nothing is stored.
+// results come from the frontend, which keeps run rows in memory only (D9c). The comparison is
+// recorded with the left run's session (#82): its options and counts, and its differing rows
+// only with result samples on.
 type CompareService struct {
 	core *app.Core
 }
@@ -23,6 +27,10 @@ type ResultInput struct {
 	Rows    [][]executor.Value `json:"rows"`
 	// Truncated is true when a row or size limit stopped the run: the comparison is incomplete.
 	Truncated bool `json:"truncated"`
+	// RunID is the run the result came from ("" when unknown), and Title its tab's title: the
+	// comparison is recorded with the left run's session.
+	RunID string `json:"runId"`
+	Title string `json:"title"`
 }
 
 // CompareOptions choose how to compare (compare.Options).
@@ -42,7 +50,7 @@ type Comparison struct {
 }
 
 // Compare compares two result sets and aligns every row for side-by-side display.
-func (s *CompareService) Compare(left, right ResultInput, opts CompareOptions) Comparison {
+func (s *CompareService) Compare(ctx context.Context, left, right ResultInput, opts CompareOptions) Comparison {
 	o := compare.Options{Keys: opts.Keys, Columns: opts.Columns, Mapping: opts.Mapping, Strings: compare.StringsExact, Align: true}
 	if opts.CaseInsensitive {
 		o.Strings = compare.StringsCaseInsensitive
@@ -52,6 +60,15 @@ func (s *CompareService) Compare(left, right ResultInput, opts CompareOptions) C
 		compare.Side{Columns: right.Columns, Rows: right.Rows, Truncated: right.Truncated}, o)
 	if err != nil {
 		return Comparison{Error: err.Error()}
+	}
+	if s.core != nil && left.RunID != "" {
+		s.core.RecordComparison(ctx, left.RunID, session.Comparison{
+			ComparedAt: time.Now(),
+			Left:       session.ComparisonSide{RunID: left.RunID, Title: left.Title, Rows: len(left.Rows), Truncated: left.Truncated},
+			Right:      session.ComparisonSide{RunID: right.RunID, Title: right.Title, Rows: len(right.Rows), Truncated: right.Truncated},
+			Options:    session.ComparisonOptions{Keys: opts.Keys, Columns: opts.Columns, Mapping: opts.Mapping, Strings: o.Strings},
+			Result:     res,
+		})
 	}
 	return Comparison{Result: res}
 }

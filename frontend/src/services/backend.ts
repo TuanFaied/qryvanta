@@ -39,6 +39,7 @@ import type {
   HistoryFilter,
   HistoryResult,
   SessionDetail,
+  ExportResult,
   SessionList,
   ProbeEvent,
   ProbeRun,
@@ -82,7 +83,10 @@ export type { NodeGap, PlanGraph };
 export type { QueryStructure, ProbeEvent, RowCounts };
 export type { CompareOptions, Comparison, HistoryResult };
 export type { HistoryStatus } from "../../bindings/github.com/TuanFaied/qryvanta/internal/app/models";
-export type { HistoryFilter, SessionDetail, SessionList };
+export type { ExportResult, HistoryFilter, SessionDetail, SessionList };
+
+/** A report format: JSON (the versioned report schema), Markdown or HTML. */
+export type ReportFormat = "json" | "md" | "html";
 export type {
   Detail as RecordedSession,
   Diagnosis as RecordedDiagnosis,
@@ -363,7 +367,7 @@ export const backend = {
         plans: run.plans ?? [],
         samples: run.samples ?? [],
       }));
-      return { ...r, detail: { ...d, runs, diagnosis } };
+      return { ...r, detail: { ...d, runs, diagnosis, comparisons: d.comparisons ?? [] } };
     }),
 
   /** Deletes one session; returns an error message, or "" when it was deleted. */
@@ -387,16 +391,25 @@ export const backend = {
   moveHistoryAside: (): Promise<HistoryResult> => call("Move the history file aside", () => HistoryService.MoveAside()),
 
   /**
+   * Exports a recorded session as a report (json, md or html) through a save dialog. Errors and
+   * cancelling are data.
+   */
+  exportHistoryReport: (id: string, format: ReportFormat): Promise<ExportResult> =>
+    call("Export the report", () => HistoryService.ExportReport(id, format)),
+
+  /**
    * Compares two result sets exactly (architecture D6a) and aligns every row for the viewer. The
-   * rows go to the backend for the comparison only; nothing is kept there.
+   * rows go to the backend for the comparison only. The comparison is recorded with the left run's
+   * session (its counts; its differing rows only when result samples are on).
    */
   compareResults: (
-    left: { columns: ResultColumn[]; rows: Value[][]; truncated: boolean },
-    right: { columns: ResultColumn[]; rows: Value[][]; truncated: boolean },
+    left: { columns: ResultColumn[]; rows: Value[][]; truncated: boolean; runId?: string; title?: string },
+    right: { columns: ResultColumn[]; rows: Value[][]; truncated: boolean; runId?: string; title?: string },
     options: CompareOptions,
   ): Promise<Comparison> =>
     call("Compare the results", async () => {
-      const c = await CompareService.Compare(left, right, options);
+      const side = (s: typeof left) => ({ ...s, runId: s.runId ?? "", title: s.title ?? "" });
+      const c = await CompareService.Compare(side(left), side(right), options);
       const r = c.result;
       return {
         ...c,

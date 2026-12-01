@@ -116,8 +116,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 - ✅ Sessions and query history: runs and debugging sessions recorded by the desktop app and the
   CLI, a History panel (search, open read-only as recorded, rerun, delete), `qryvanta-cli history
   list|show|delete` (#81)
-- Reports: JSON (versioned schema, the public contract), Markdown, HTML
-- CLI: `qryvanta-cli report <session> --format md`
+- ✅ Session reports: JSON (versioned schema in `docs/reports`, the public contract), Markdown and
+  HTML; Export report in the History panel, `qryvanta-cli report <session>` and `diagnose --report`
+  (#82)
 
 ## Phase 9: Security and quality ⬜
 

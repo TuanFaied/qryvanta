@@ -10,6 +10,8 @@ import { formatValue } from "@/features/execution/grid-format";
 /** One compared result: a tab's latest run (its first result set). */
 export interface ComparisonSide {
   tabId: string;
+  /** The run the result came from: the comparison is recorded with the left run's session. */
+  runId?: string;
   /** The tab's title when compared. */
   title: string;
   columns: ResultColumn[];

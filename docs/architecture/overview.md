@@ -391,7 +391,7 @@ debugging run cannot turn into a heavy workload.
   - It uses the executor (same runner) with the session guard (D5 layer 2), the probe timeout,
     and at most 10 rows.
   - At most 2 probes run at once, and cancelling cancels them all.
-  - The results stay with the analysis for the session; Phase 8 stores them.
+  - The results stay with the analysis, and the debugging session records them (D7).
 - **Effect on findings:** a result that shows the problem adds probe evidence and makes its
   findings *Confirmed*. A result that shows none dismisses them, with the measurement as the
   reason; a dismissal waits until every probe of the finding ran. A failed or cancelled probe
@@ -491,8 +491,8 @@ documentation states clearly which guarantees are hard and which are best effort
      execute code that could write), `read_only`, or `unknown`. A failed check never fails the
      connection, because a login without permission to read its own permissions is still usable.
    - The result appears in the connection test (dialog and CLI) and in the status bar for the
-     current database, and is rechecked whenever that database changes. Session reports
-     (Phase 8) will include it.
+     current database, and is rechecked whenever that database changes. Sessions record it, and
+     session reports include it (D7, #82).
    - It is guidance, not a guarantee. Permissions can change, and some paths (ownership
      chaining, signed modules, linked servers) are not visible to the login.
 4. **Limits**: timeout, maximum rows, maximum result bytes, cancellation through `context.Context`.
@@ -736,6 +736,43 @@ sessions back exactly as recorded.
   - **History unavailable:** queries still run, and the panel says why the list is empty.
 - **CLI:** `qryvanta-cli history list|show <id>|delete <id>` with `--format text|json`. The CLI and
   the desktop app share one history.
+
+**Session reports (#82).** `internal/report` renders a session as recorded (`session.Detail`)
+as a report. [docs/reports](../reports/README.md) describes the contents.
+
+- **Formats:**
+  - **JSON:** the public contract (3.1). Its schema is published as
+    `docs/reports/session-report.schema.json` and versioned by `schemaVersion` (`major.minor`):
+    additive changes bump the minor version, breaking changes the major one, listed in the
+    CHANGELOG. The tests validate every golden report, and the integration test's real session,
+    against it.
+  - **Markdown:** findings first with their evidence below each, then probes, query, runs, plans,
+    row counts and comparisons. Session text is escaped, and SQL is fenced with a fence longer
+    than any backtick run inside it.
+  - **HTML:** `html/template` (every value escaped), one file with inline CSS, no scripts, and a
+    Content-Security-Policy `default-src 'none'` so it loads nothing.
+- **What sessions now record for it:**
+  - **Connection:** the server as it reported itself when the profile connected
+    (`Pool.Server`), and the login's write access (D5) in the session's database. The check is
+    cached for 5 minutes per connection and database, so runs do not check permissions every
+    time. The login, credentials and connection string are never recorded.
+  - **Comparisons:** the comparison viewer records each comparison with the left run's session
+    (`CompareService.Compare` gets the runs' IDs): options, column pairs, counts and notes. The
+    differing rows are result values, so they are kept only with result samples on, capped
+    like samples. A session keeps its last 20 comparisons.
+- **Labelled values:** plan operators keep `estimated` and `actual` apart, plan evidence says
+  `actual`, and row counts carry their `source`. Result rows appear only when the history kept
+  samples, and the report says whether it did.
+- **No secrets:** reports are built only from what sessions record. Server and driver message
+  text is passed through `security.RedactString`; a test checks that no report field's name
+  looks like a secret.
+- **Desktop:** **Export report…** in the session dialog: a format, then a save dialog
+  (`HistoryService.ExportReport`).
+- **CLI:**
+  - `qryvanta-cli report <id> [--format json|md|html] [--out FILE]`;
+  - `qryvanta-cli diagnose --report FILE` writes the report of the diagnosis it just ran. It is
+    built from the diagnosis in memory (`Core.DiagnosisDetail`), so it also works with
+    `--no-history`.
 
 ### D7a. Connecting to SQL Server
 
@@ -1168,7 +1205,8 @@ six steps. Each step emits `running`, then `done`, `skipped` (with the reason), 
   both.
 - **CLI:** `qryvanta-cli diagnose` runs the same flow, approving through `--probes`. `--plan`
   chooses the plan (estimated by default with `--conn`).
-- **Not yet:** saving the session (Phase 8).
+- **Sessions and reports:** the diagnosis is recorded as a debugging session (D7, #81), and can be
+  exported as a report (#82).
 
 ## 7. Concurrency
 

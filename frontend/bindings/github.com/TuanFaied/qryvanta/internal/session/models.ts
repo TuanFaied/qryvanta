@@ -3,6 +3,12 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as compare$0 from "../compare/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as connection$0 from "../connection/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as diagnostics$0 from "../diagnostics/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -21,6 +27,59 @@ import * as rowcount$0 from "../rowcount/models.js";
 import * as storage$0 from "../storage/models.js";
 
 /**
+ * Comparison is a result comparison, as recorded. Its differences hold result values, so they
+ * are kept only with result samples on (capped like samples); DifferencesKept says so.
+ */
+export interface Comparison {
+    "comparedAt": string;
+    "left": ComparisonSide;
+    "right": ComparisonSide;
+    "options": ComparisonOptions;
+    "result": compare$0.Result;
+
+    /**
+     * DifferencesKept is false when the differing rows were left out (result samples off).
+     */
+    "differencesKept": boolean;
+}
+
+/**
+ * ComparisonOptions are how two results were compared.
+ */
+export interface ComparisonOptions {
+    "keys": string[] | null;
+    "columns": string[] | null;
+    "mapping": { [_ in string]?: string } | null;
+    "strings": string;
+}
+
+/**
+ * ComparisonSide is one compared result.
+ */
+export interface ComparisonSide {
+    /**
+     * RunID is the run whose result was compared (empty when it was not a recorded run).
+     */
+    "runId": string;
+
+    /**
+     * Title is the tab's title when compared.
+     */
+    "title": string;
+    "rows": number;
+    "truncated": boolean;
+}
+
+/**
+ * Connection is what a session records about where it ran: the server, and what the login could
+ * change in the database (D5). Either may be nil when it was not known.
+ */
+export interface Connection {
+    "server": Server | null;
+    "access": connection$0.WriteAccess | null;
+}
+
+/**
  * Detail is a session with everything recorded for it.
  */
 export interface Detail {
@@ -36,6 +95,16 @@ export interface Detail {
      * Structure is nil when it was not recorded (a plain run, or SQL text not stored).
      */
     "structure": Structure | null;
+
+    /**
+     * Connection is nil when the server was not known.
+     */
+    "connection": Connection | null;
+
+    /**
+     * Comparisons are the result comparisons recorded with the session, oldest first.
+     */
+    "comparisons": Comparison[] | null;
 }
 
 /**
@@ -102,6 +171,19 @@ export interface RunRecord {
     "messages": executor$0.Message[] | null;
     "plans": PlanDoc[] | null;
     "samples": storage$0.Sample[] | null;
+}
+
+/**
+ * Server is the server a session ran on, as it reported itself. It never holds credentials or
+ * the login.
+ */
+export interface Server {
+    "name": string;
+    "productVersion": string;
+    "productLevel": string;
+    "edition": string;
+    "engineEdition": number;
+    "cloud": boolean;
 }
 
 /**

@@ -67,7 +67,7 @@ func TestRunSampleQueryJSON(t *testing.T) {
 
 	var out, errOut bytes.Buffer
 	err := cmdRun(context.Background(), []string{"--conn", "fixtures", "--file", file, "--format", "json"}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &errOut); code != 0 {
+	if code := exitCode(err, &bytes.Buffer{}, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 	var res runResult
@@ -93,7 +93,7 @@ func TestRunErrorsAndLimitsAgainstFixture(t *testing.T) {
 	run := func(args ...string) (string, string, int) {
 		var out, errOut bytes.Buffer
 		err := cmdRun(context.Background(), append([]string{"--conn", "fixtures"}, args...), opts, &out, &errOut)
-		return out.String(), errOut.String(), report(err, &bytes.Buffer{}, &errOut)
+		return out.String(), errOut.String(), exitCode(err, &bytes.Buffer{}, &errOut)
 	}
 
 	_, errOut, code := run("--query", "SELECT 1 AS ok;\nSELECT nmae FROM dbo.Customers;")
@@ -122,7 +122,7 @@ func TestRunGoBatches(t *testing.T) {
 	script := "CREATE TABLE #t (n int);\nINSERT #t VALUES (1), (2);\nGO\nSELECT n FROM #t ORDER BY n;\nGO\nSELECT nope FROM #t;"
 	var out, errOut bytes.Buffer
 	err := cmdRun(context.Background(), []string{"--conn", "fixtures", "--query", script, "--format", "json"}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &bytes.Buffer{}); code != exitQueryError {
+	if code := exitCode(err, &bytes.Buffer{}, &bytes.Buffer{}); code != exitQueryError {
 		t.Fatalf("exit = %d, want %d (the last batch has an error); stderr %s", code, exitQueryError, errOut.String())
 	}
 	var res runResult
@@ -154,7 +154,7 @@ func TestRunReadOnlyRefusalSendsNothing(t *testing.T) {
 	script := "PRINT 'reached the server';\nSELECT 1 AS n;\nUPDATE dbo.Customers SET Name = Name WHERE 1 = 0;"
 	var out, errOut bytes.Buffer
 	err := cmdRun(context.Background(), []string{"--conn", "fixtures", "--query", script, "--format", "json"}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &bytes.Buffer{}); code != exitRefused {
+	if code := exitCode(err, &bytes.Buffer{}, &bytes.Buffer{}); code != exitRefused {
 		t.Fatalf("exit = %d, want %d; stderr %s", code, exitRefused, errOut.String())
 	}
 	var res runResult
@@ -177,7 +177,7 @@ func TestPlanAgainstFixtures(t *testing.T) {
 	for _, mode := range []string{"--estimated", "--actual"} {
 		var out, errOut bytes.Buffer
 		err := cmdPlan(context.Background(), []string{"--conn", "fixtures", "--file", file, mode, "--format", "json"}, opts, &out, &errOut)
-		if code := report(err, &bytes.Buffer{}, &errOut); code != 0 {
+		if code := exitCode(err, &bytes.Buffer{}, &errOut); code != 0 {
 			t.Fatalf("%s: exit %d: %s", mode, code, errOut.String())
 		}
 		var res planResult
@@ -210,7 +210,7 @@ func TestDiagnoseWithPlanAgainstFixtures(t *testing.T) {
 		var out, errOut bytes.Buffer
 		args := append([]string{"--conn", "fixtures", "--file", file, "--format", "json", "--probes", "none", "--fail-on", "critical"}, c.args...)
 		err := cmdDiagnose(context.Background(), args, opts, &out, &errOut)
-		if code := report(err, &bytes.Buffer{}, &errOut); code != 0 {
+		if code := exitCode(err, &bytes.Buffer{}, &errOut); code != 0 {
 			t.Fatalf("%s: exit %d: %s", c.mode, code, errOut.String())
 		}
 		var res diagnoseResult
@@ -241,7 +241,7 @@ func TestDiagnoseRowCountsAgainstFixtures(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cmdDiagnose(context.Background(), []string{"--conn", "fixtures", "--file", file, "--format", "json", "--probes", "all",
 		"--plan", "actual", "--fail-on", "critical"}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &errOut); code != 0 {
+	if code := exitCode(err, &bytes.Buffer{}, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 	var res diagnoseResult
@@ -279,7 +279,7 @@ func TestCompareAgainstFixtures(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cmdCompare(context.Background(), []string{"--conn", "fixtures", "--left", buggy, "--right", correct, "--key", "EmployeeID",
 		"--format", "json"}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &errOut); code != exitDifferent {
+	if code := exitCode(err, &bytes.Buffer{}, &errOut); code != exitDifferent {
 		t.Fatalf("exit %d, want %d: %s", code, exitDifferent, errOut.String())
 	}
 	var res compareResult
@@ -292,14 +292,14 @@ func TestCompareAgainstFixtures(t *testing.T) {
 
 	out.Reset()
 	err = cmdCompare(context.Background(), []string{"--conn", "fixtures", "--left", correct, "--right", correct}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &errOut); code != 0 || !strings.Contains(out.String(), "The results are equal.") {
+	if code := exitCode(err, &bytes.Buffer{}, &errOut); code != 0 || !strings.Contains(out.String(), "The results are equal.") {
 		t.Fatalf("exit %d:\n%s%s", code, out.String(), errOut.String())
 	}
 
 	// A key that is not in the results cannot be compared: exit 4, naming the column.
 	errOut.Reset()
 	err = cmdCompare(context.Background(), []string{"--conn", "fixtures", "--left", buggy, "--right", correct, "--key", "Nope"}, opts, &out, &errOut)
-	if code := report(err, &bytes.Buffer{}, &errOut); code != exitNotCompared || !strings.Contains(errOut.String(), `column "Nope" is not in the left result`) {
+	if code := exitCode(err, &bytes.Buffer{}, &errOut); code != exitNotCompared || !strings.Contains(errOut.String(), `column "Nope" is not in the left result`) {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 }

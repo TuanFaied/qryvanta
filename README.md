@@ -109,6 +109,22 @@ qryvanta-cli diagnose --conn fixtures --file query.sql
   error, 3 timed out or cancelled, 4 the diagnosis could not run. See
   [setup.md](docs/development/setup.md#diagnosing-queries-from-the-cli).
 
+Debugging sessions and runs are kept in a local history. Export one as a report, in JSON (a
+versioned schema for tools), Markdown (for tickets and pull requests) or HTML (one self-contained,
+printable file). See [docs/reports](docs/reports/README.md).
+
+```bash
+qryvanta-cli history list
+```
+
+```bash
+qryvanta-cli report <session-id> --out session.md
+```
+
+```bash
+qryvanta-cli diagnose --conn fixtures --file query.sql --report diagnosis.html
+```
+
 ## Development
 
 Requirements: Go 1.26+, Node.js 22+, pnpm 10+, the Wails v3 CLI, the .NET 10 SDK (for the T-SQL

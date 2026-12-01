@@ -20,7 +20,7 @@ func diagnoseCmd(t *testing.T, ctx context.Context, opts app.Options, args ...st
 	t.Helper()
 	var out, errOut bytes.Buffer
 	err := cmdDiagnose(ctx, args, opts, &out, &errOut)
-	code = report(err, &bytes.Buffer{}, &errOut)
+	code = exitCode(err, &bytes.Buffer{}, &errOut)
 	return out.String(), errOut.String(), code
 }
 

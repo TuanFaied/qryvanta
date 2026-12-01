@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Session reports in JSON, Markdown and HTML (architecture D7, [docs/reports](docs/reports/README.md)):
+  - **JSON:** the public contract, report schema 1.0, published as
+    `docs/reports/session-report.schema.json`. Additive changes will bump the minor version;
+    breaking changes the major version, listed here.
+  - **Markdown:** for tickets and pull requests, findings first with their evidence.
+  - **HTML:** one self-contained, printable file with no scripts and no external requests.
+  - **Contents:** the query; the server, database and the login's write access; the policy and
+    limits; findings with evidence; probes with their SQL and full results; plan summaries with
+    estimated and actual values labelled; the row-count overlay; and comparisons. Result rows only
+    when result samples were stored, and the report says so. Never credentials.
+  - **Desktop:** Export report… in a History session.
+  - **CLI:** `qryvanta-cli report <id> [--format json|md|html] [--out FILE]`, and
+    `qryvanta-cli diagnose --report FILE`.
+  - Sessions now also record the server and the login's write access, and the result
+    comparisons made from their runs.
+
 - Debugging sessions and query history (architecture D7):
   - **Runs:** every run is recorded, from the desktop app and from the CLI's `run` and `plan`. A
     run keeps its SQL, connection, database, policy and limits, outcome, timings, row counts,

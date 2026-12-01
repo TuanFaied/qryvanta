@@ -65,6 +65,7 @@ func (c *Core) Run(ctx context.Context, o RunOptions, req executor.Request, sink
 		Policy: session.Policy{ReadOnly: c.ExecutionPolicy().ReadOnly, TimeoutSeconds: int(limits.Timeout / time.Second),
 			MaxRows: limits.MaxRows, MaxResultBytes: int(limits.MaxBytes)},
 		Summary: sum, Plans: rec.plans, Samples: rec.samples(),
+		Connection: c.connectionInfo(ctx, o.ConnectionID, database),
 	}
 	// The run is over; a cancelled request still gets recorded.
 	if err := c.sessions.RecordRun(context.WithoutCancel(ctx), run); err != nil && !errors.Is(err, session.ErrUnavailable) {
@@ -140,24 +141,77 @@ func (c *Core) recordDiagnosis(ctx context.Context, rec *analysisRecord, d sessi
 	if rec == nil || rec.sessionID == "" || c.HistoryStore() == nil {
 		return
 	}
-	meta := session.Meta{ID: rec.sessionID, StartedAt: rec.started, ConnectionID: rec.target.ConnectionID, Database: rec.target.Database, SQL: rec.sql}
+	meta := c.sessionMeta(ctx, rec)
+	if err := c.sessions.RecordDiagnosis(context.WithoutCancel(ctx), meta, d, c.structureOf(rec)); err != nil && !errors.Is(err, session.ErrUnavailable) {
+		c.log.Warn("the debugging session could not be recorded in the history", "error", err)
+	}
+}
+
+// structureOf is an analysis's query structure with its row counts (nil without a parse).
+func (c *Core) structureOf(rec *analysisRecord) *session.Structure {
+	if rec.result == nil {
+		return nil
+	}
+	if g, overlay, err := c.RowCounts(rec.id); err == nil {
+		return &session.Structure{Graph: g, Overlay: overlay}
+	}
+	return &session.Structure{Graph: querygraph.Build(rec.sql, rec.result)}
+}
+
+// DiagnosisDetail is a finished Diagnose as a session, built in memory rather than read from the
+// history: what "qryvanta-cli diagnose --report" writes, also with the history off. It holds
+// the SQL, plans and structure whatever the history's privacy settings, since nothing is stored.
+func (c *Core) DiagnosisDetail(ctx context.Context, d *Diagnosis, sql string, opts DiagnoseOptions, started time.Time) session.Detail {
+	snap := snapshotOf(d)
+	rec := c.analyses.get(d.ID)
+	if rec == nil {
+		rec = &analysisRecord{id: d.ID, target: opts.Target, sql: sql}
+	}
+	id := opts.SessionID
+	if id == "" {
+		id = d.ID
+	}
+	c.analyses.mu.Lock()
+	probe := *rec
+	c.analyses.mu.Unlock()
+	probe.sessionID, probe.started = id, started
+	meta := c.sessionMeta(ctx, &probe)
+	return session.DetailOf(meta, snap, c.structureOf(rec), time.Now())
+}
+
+// RecordComparison adds a result comparison to the session of the run its left side came from.
+// It is best effort, like all recording: an error is logged, and the comparison is still shown.
+func (c *Core) RecordComparison(ctx context.Context, sessionID string, cmp session.Comparison) {
+	if sessionID == "" || c.HistoryStore() == nil {
+		return
+	}
+	if err := c.sessions.RecordComparison(context.WithoutCancel(ctx), sessionID, cmp); err != nil &&
+		!errors.Is(err, session.ErrUnavailable) && !errors.Is(err, session.ErrNotFound) {
+		c.log.Warn("the comparison could not be recorded in the history", "error", err)
+	}
+}
+
+// sessionMeta identifies the debugging session of an analysis.
+func (c *Core) sessionMeta(ctx context.Context, rec *analysisRecord) session.Meta {
+	meta := session.Meta{ID: rec.sessionID, StartedAt: rec.started, Kind: storage.KindDebug, ConnectionID: rec.target.ConnectionID,
+		Database: rec.target.Database, SQL: rec.sql}
 	if prof, err := c.connections.Get(rec.target.ConnectionID); err == nil {
 		meta.ConnectionName = prof.Name
 		if meta.Database == "" {
 			meta.Database = prof.Database
 		}
 	}
-	var st *session.Structure
-	if rec.result != nil {
-		if g, overlay, err := c.RowCounts(rec.id); err == nil {
-			st = &session.Structure{Graph: g, Overlay: overlay}
-		} else {
-			st = &session.Structure{Graph: querygraph.Build(rec.sql, rec.result)}
-		}
+	c.analyses.mu.Lock()
+	conn := rec.connection
+	c.analyses.mu.Unlock()
+	if conn == nil {
+		conn = c.connectionInfo(ctx, rec.target.ConnectionID, meta.Database)
+		c.analyses.mu.Lock()
+		rec.connection = conn
+		c.analyses.mu.Unlock()
 	}
-	if err := c.sessions.RecordDiagnosis(context.WithoutCancel(ctx), meta, d, st); err != nil && !errors.Is(err, session.ErrUnavailable) {
-		c.log.Warn("the debugging session could not be recorded in the history", "error", err)
-	}
+	meta.Connection = conn
+	return meta
 }
 
 // snapshotOf is a diagnosis as the history records it.

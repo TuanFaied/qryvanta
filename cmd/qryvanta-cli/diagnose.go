@@ -16,6 +16,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/executor"
 	"github.com/TuanFaied/qryvanta/internal/instrumentation"
 	"github.com/TuanFaied/qryvanta/internal/querygraph"
+	"github.com/TuanFaied/qryvanta/internal/report"
 	"github.com/TuanFaied/qryvanta/internal/rowcount"
 )
 
@@ -36,6 +37,9 @@ type diagnoseOptions struct {
 	conn, database, file, query, format, probes, failOn, plan string
 	timeout                                                   int
 	noHistory                                                 bool
+	// report is the file --report writes, in reportFormat (from its extension).
+	report       string
+	reportFormat report.Format
 }
 
 func parseDiagnoseFlags(args []string) (diagnoseOptions, error) {
@@ -52,6 +56,7 @@ func parseDiagnoseFlags(args []string) (diagnoseOptions, error) {
 	fs.StringVar(&o.failOn, "fail-on", "high", "lowest severity that makes the exit code 1")
 	fs.IntVar(&o.timeout, "timeout", 0, "stop the diagnosis after this many seconds (0: no limit)")
 	fs.BoolVar(&o.noHistory, "no-history", false, "do not record this diagnosis in the history")
+	fs.StringVar(&o.report, "report", "", "write the session's report to this file (.json, .md or .html)")
 	if err := fs.Parse(args); err != nil {
 		return o, fmt.Errorf("%w: %v", errUsage, err)
 	}
@@ -69,6 +74,13 @@ func parseDiagnoseFlags(args []string) (diagnoseOptions, error) {
 	}
 	if o.timeout < 0 {
 		return o, fmt.Errorf("%w: --timeout must not be negative", errUsage)
+	}
+	if o.report != "" {
+		f, err := report.FormatOfPath(o.report)
+		if err != nil {
+			return o, fmt.Errorf("%w: --report: %v", errUsage, err)
+		}
+		o.reportFormat = f
 	}
 	switch o.plan {
 	case "":
@@ -238,6 +250,7 @@ func cmdDiagnose(ctx context.Context, args []string, opts app.Options, stdout, s
 		}
 	}
 
+	started := time.Now()
 	d, err := core.Diagnose(ctx, sql, dopts)
 	switch {
 	case err == nil:
@@ -282,6 +295,13 @@ func cmdDiagnose(ctx context.Context, args []string, opts app.Options, stdout, s
 		}
 	} else {
 		writeDiagnosis(stdout, res)
+	}
+	if o.report != "" {
+		// Built from the diagnosis itself, so it is complete also with the history off.
+		r := report.Build(core.DiagnosisDetail(ctx, &d, sql, dopts, started), report.ThisBuild(), time.Now())
+		if err := writeReport(r, o.reportFormat, o.report, io.Discard, stderr); err != nil {
+			return &exitError{code: exitNotDiagnosed, err: err}
+		}
 	}
 
 	switch {

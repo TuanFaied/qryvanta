@@ -12,6 +12,7 @@ import (
 
 	"github.com/TuanFaied/qryvanta/internal/app"
 	"github.com/TuanFaied/qryvanta/internal/fsutil"
+	"github.com/TuanFaied/qryvanta/internal/report"
 	"github.com/TuanFaied/qryvanta/internal/sqlfile"
 )
 
@@ -273,6 +274,27 @@ func (wailsDialogs) SaveSQL(dir, name string) (string, error) {
 	if dir != "" {
 		d.SetDirectory(dir)
 	}
+	if w := a.Window.Current(); w != nil {
+		d.AttachToWindow(w)
+	}
+	return d.PromptForSingleSelection()
+}
+
+var reportFilters = map[report.Format][2]string{
+	report.JSON:     {"JSON report (*.json)", "*.json"},
+	report.Markdown: {"Markdown report (*.md)", "*.md"},
+	report.HTML:     {"HTML report (*.html)", "*.html"},
+}
+
+func (wailsDialogs) SaveReport(name string, format report.Format) (string, error) {
+	a := application.Get()
+	filter := reportFilters[format]
+	d := a.Dialog.SaveFile().
+		SetMessage("Export report").
+		SetFilename(name).
+		CanCreateDirectories(true).
+		AddFilter(filter[0], filter[1]).
+		AddFilter("All files (*.*)", "*.*")
 	if w := a.Window.Current(); w != nil {
 		d.AttachToWindow(w)
 	}

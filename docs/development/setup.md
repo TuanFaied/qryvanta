@@ -417,6 +417,33 @@ qryvanta-cli history delete <id>
   - `1`: a session is not found, or the history is off or unavailable;
   - `2`: usage error.
 
+## Reports from the CLI
+
+`report` writes a recorded session as a report (see [docs/reports](../reports/README.md)):
+
+```bash
+qryvanta-cli report <id> --format md
+```
+
+```bash
+qryvanta-cli report <id> --out session.html
+```
+
+`diagnose --report FILE` writes the report of the diagnosis it ran, also with `--no-history`:
+
+```bash
+qryvanta-cli diagnose --conn fixtures --file query.sql --report diagnosis.json
+```
+
+- **Formats:**
+  - `json`: the versioned report schema;
+  - `md`: for tickets and pull requests;
+  - `html`: one self-contained, printable file.
+- **Choosing the format:** `report` takes `--format`, else `--out`'s extension, else `json`.
+  `diagnose --report` uses the file's extension (`.json`, `.md` or `.html`).
+- **Output:** without `--out`, the report goes to stdout. Files are written atomically.
+- **Exit codes** as for `history`.
+
 ## Comparing results from the CLI
 
 `qryvanta-cli compare` runs two queries on one connection, under read-only mode and the limits

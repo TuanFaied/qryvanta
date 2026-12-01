@@ -3,7 +3,9 @@
 
 /**
  * CompareService compares two results for the comparison viewer (architecture D6a, D9). The
- * results come from the frontend, which keeps run rows in memory only (D9c); nothing is stored.
+ * results come from the frontend, which keeps run rows in memory only (D9c). The comparison is
+ * recorded with the left run's session (#82): its options and counts, and its differing rows
+ * only with result samples on.
  * @module
  */
 

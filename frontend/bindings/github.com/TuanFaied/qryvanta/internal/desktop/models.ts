@@ -265,6 +265,15 @@ export interface ExecutionEvent {
 }
 
 /**
+ * ExportResult is the outcome of ExportReport. Errors are data so the UI can show them inline.
+ */
+export interface ExportResult {
+    "cancelled": boolean;
+    "path": string;
+    "error": string;
+}
+
+/**
  * FileDocument is an opened .sql file.
  */
 export interface FileDocument {
@@ -472,6 +481,13 @@ export interface ResultInput {
      * Truncated is true when a row or size limit stopped the run: the comparison is incomplete.
      */
     "truncated": boolean;
+
+    /**
+     * RunID is the run the result came from ("" when unknown), and Title its tab's title: the
+     * comparison is recorded with the left run's session.
+     */
+    "runId": string;
+    "title": string;
 }
 
 /**

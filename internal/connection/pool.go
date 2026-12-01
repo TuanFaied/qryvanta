@@ -227,6 +227,17 @@ func (p *Pool) DB(id string) (*sql.DB, error) {
 	return c.db, nil
 }
 
+// Server returns the server information of a connected profile, as reported when it connected.
+func (p *Pool) Server(id string) (ServerInfo, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	c, ok := p.conns[id]
+	if !ok {
+		return ServerInfo{}, false
+	}
+	return c.server, true
+}
+
 // IsConnected reports whether a profile has an open pooled connection.
 func (p *Pool) IsConnected(id string) bool {
 	p.mu.Lock()
