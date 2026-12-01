@@ -194,6 +194,7 @@ export function ConnectionDialog({ open, onOpenChange, editing, onSave, onTest }
                       type="password"
                       value={form.password}
                       placeholder={passwordPlaceholder}
+                      error={errors.password}
                       disabled={form.clearPassword}
                       onChange={(password) => update({ password })}
                       autoComplete="new-password"

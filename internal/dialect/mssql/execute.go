@@ -210,9 +210,9 @@ func runBatch(runCtx, ctx context.Context, conn *sql.Conn, b executor.Batch, arg
 		if m.Line > 0 && m.Procedure == "" {
 			m.ScriptLine = int32(max(b.Line, 1)-1) + m.Line
 		}
-		sum.Messages = append(sum.Messages, m)
-		if m.Kind == "error" {
-			sum.ErrorCount++
+		m, deliver := sum.AddMessage(m)
+		if !deliver {
+			return
 		}
 		if err := sink.Message(m); err != nil && sinkErr == nil {
 			sinkErr = err

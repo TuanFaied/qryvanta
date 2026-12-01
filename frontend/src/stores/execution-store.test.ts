@@ -15,6 +15,7 @@ function summary(outcome: Outcome, extra: Partial<Summary> = {}): Summary {
     rowsAffected: [],
     messages: [],
     errorCount: 0,
+    messagesDropped: 0,
     truncatedBy: "",
     totalRows: 0,
     totalBytes: 0,

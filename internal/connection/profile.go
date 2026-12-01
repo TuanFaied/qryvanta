@@ -171,6 +171,25 @@ func (p Profile) Validate() error {
 // UsesPassword reports whether the profile authenticates with a stored password.
 func (p Profile) UsesPassword() bool { return p.Auth == AuthSQL }
 
+// PasswordRebindMessage is the password field's error when edited settings would send a
+// stored password somewhere it was not saved for.
+const PasswordRebindMessage = "must be entered again: the server, login or encryption settings changed"
+
+// SamePasswordTarget reports whether a password saved for p may be sent with the settings in
+// o: the same server, port and login, and encryption no weaker. A stored password is bound to
+// where it was saved for, so editing the server of a saved connection (by mistake, or by a
+// script that got into the UI) cannot send it to another host without the user typing it.
+func (p Profile) SamePasswordTarget(o Profile) bool {
+	p, o = p.Normalize(), o.Normalize()
+	return strings.EqualFold(p.Server, o.Server) && p.Port == o.Port && p.Auth == o.Auth &&
+		p.Username == o.Username && p.Encrypt == o.Encrypt &&
+		(p.TrustServerCertificate || !o.TrustServerCertificate)
+}
+
+func passwordRebind() *ValidationError {
+	return &ValidationError{Fields: map[string]string{"password": PasswordRebindMessage}}
+}
+
 func hasControl(s string) bool { return strings.ContainsFunc(s, unicode.IsControl) }
 
 // newID returns a random 128-bit hex identifier.

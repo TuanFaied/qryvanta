@@ -120,6 +120,33 @@ jobs:
         shell: bash
         run: git diff --exit-code -- frontend/bindings
 
+  audit:
+    name: Dependency audit
+    # Fails on known vulnerabilities, except those accepted in .github/audit-allowlist.txt
+    # (with a reason and an expiry date). See docs/security/threat-model.md, "Dependencies".
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: govulncheck (the Windows build, as shipped)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          GOOS=windows "$(go env GOPATH)/bin/govulncheck" -format json ./... > govulncheck.json
+          go run ./tools/auditcheck -allowlist .github/audit-allowlist.txt -format govulncheck govulncheck.json
+      - name: pnpm audit (frontend)
+        run: |
+          # pnpm audit exits non-zero when it finds advisories; auditcheck decides.
+          (cd frontend && pnpm audit --json > ../pnpm-audit.json) || true
+          go run ./tools/auditcheck -allowlist .github/audit-allowlist.txt -format pnpm pnpm-audit.json
+
   integration:
     name: Integration (SQL Server)
     # Linux runners can run the SQL Server container; the Windows runners cannot.

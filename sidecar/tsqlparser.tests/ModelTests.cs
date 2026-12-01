@@ -396,7 +396,7 @@ public class ModelTests
         var req = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = "1", ["op"] = "parse", ["sql"] = "SELECT a FROM t", ["model"] = true });
         new Server(new StringReader(req), output, TextWriter.Null).Run();
         var json = output.ToString().Split('\n')[1];
-        Assert.Contains("\"modelVersion\":1", json);
+        Assert.Contains("\"modelVersion\":2", json);
         Assert.Contains("\"statements\":[", json);
         Assert.DoesNotContain("null", json);
         Assert.DoesNotContain(":false", json);

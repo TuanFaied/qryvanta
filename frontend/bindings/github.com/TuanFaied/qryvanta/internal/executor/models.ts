@@ -208,9 +208,14 @@ export interface Summary {
     "messages": Message[] | null;
 
     /**
-     * ErrorCount counts error messages (Kind "error").
+     * ErrorCount counts error messages (Kind "error"), including those not kept.
      */
     "errorCount": number;
+
+    /**
+     * MessagesDropped counts the messages not kept after MaxMessages (AddMessage).
+     */
+    "messagesDropped": number;
 
     /**
      * TruncatedBy is "rows" or "bytes" when Outcome is truncated.

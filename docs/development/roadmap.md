@@ -123,7 +123,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 ## Phase 9: Security and quality ⬜
 
 - ✅ Content-Security-Policy for the desktop webview (#12)
-- Security review against `docs/security/threat-model.md`
+- ✅ Threat model (`docs/security/threat-model.md`) and security review: bounded server messages,
+  stored passwords bound to their server and login, dependency audit (`govulncheck`, `pnpm audit`)
+  in CI (#83)
 - ✅ Full integration suite in CI with SQL Server in Docker (#7)
 - Error handling and resource usage pass
 

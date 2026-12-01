@@ -1,0 +1,17 @@
+{
+  "actions": [],
+  "advisories": {
+    "1240621": {
+      "findings": [{"version": "3.4.15", "paths": [".>monaco-editor>dompurify"]}],
+      "id": 1240621,
+      "title": "DOMPurify: hook leaves event handlers armed",
+      "module_name": "dompurify",
+      "vulnerable_versions": "<=3.4.15",
+      "patched_versions": ">=3.4.16",
+      "severity": "low",
+      "cves": [],
+      "github_advisory_id": "GHSA-p98j-92pf-mc4p"
+    }
+  },
+  "metadata": {"vulnerabilities": {"info": 0, "low": 1, "moderate": 0, "high": 0, "critical": 0}}
+}

@@ -168,7 +168,8 @@ func (s *ConnectionService) Delete(id string) error {
 }
 
 // Test tries the settings in the dialog without saving them. With PasswordKeep and an
-// existing connection, the stored password is used.
+// existing connection, the stored password is used, but only for the server and login it was
+// saved for (connection.Profile.SamePasswordTarget); otherwise the password field asks for it.
 func (s *ConnectionService) Test(ctx context.Context, in ConnectionInput) (TestConnectionResult, error) {
 	p := in.Profile.Normalize()
 	if err := p.Validate(); err != nil {
@@ -185,8 +186,12 @@ func (s *ConnectionService) Test(ctx context.Context, in ConnectionInput) (TestC
 		password = in.Password
 	case PasswordKeep:
 		if p.ID != "" && p.UsesPassword() {
-			stored, err := s.core.Connections().Password(p.ID)
-			if err != nil && !errors.Is(err, connection.ErrNoCredential) {
+			stored, err := s.core.Connections().PasswordFor(p)
+			var ve *connection.ValidationError
+			switch {
+			case errors.As(err, &ve):
+				return TestConnectionResult{FieldErrors: ve.Fields}, nil
+			case err != nil && !errors.Is(err, connection.ErrNoCredential) && !errors.Is(err, connection.ErrNotFound):
 				return TestConnectionResult{}, err
 			}
 			password = stored

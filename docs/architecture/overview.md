@@ -226,9 +226,14 @@ guessed at. The C# DTOs (`sidecar/tsqlparser/Model.cs`) and the Go types
     Expressions nested more than 256 deep are cut off as `unsupported` (`TooDeep`) instead of
     risking the stack.
   - Empty lists, absent values and false flags are omitted from the JSON.
-- **Versioning:** `modelVersion` (1) changes only when a field's meaning changes or a field
-  is removed. Adding fields or kinds doesn't change it, and consumers ignore what they don't
-  know. The Go client refuses a model version it doesn't know rather than misreading it.
+- **Versioning:** `modelVersion` (2) changes when a field's meaning changes, a field is removed,
+  or a field is added that consumers rely on being present: an older sidecar omits it, and its
+  absence would read as "none". Other new fields and kinds don't change it, and consumers ignore
+  what they don't know. The Go client refuses a model version it doesn't know rather than
+  misreading it, so read-only mode then refuses every script.
+  - **Version 2** (#83) marks statement `effects` and SET option names (#44). The read-only check
+    depends on them, and a version 1 sidecar omitted them, which looked like a script with no
+    writes (threat model T-SC-2).
 
 **The Go client (#40).** `internal/parser` defines `Parser` (`Parse`, `Check`, `Close`) and the
 result types. `internal/parser/sidecar` implements it:
@@ -441,8 +446,10 @@ documentation states clearly which guarantees are hard and which are best effort
      procedures or dynamic SQL executed, remote rowsets read), collected by a visitor over the
      full ScriptDom tree rather than from the QueryModel, so a write in a construct the model
      does not describe is still found. Keywords in comments and strings are never statements.
-   - **Refuse rather than guess:** a script with syntax errors, a parse without a model, a
-     statement the model marks unsupported, and an unknown effect kind are all refused. When the
+   - **Refuse rather than guess:** a script with syntax errors, a parse without a model or with
+     a model of another version, a statement the model marks unsupported, an unknown effect
+     kind, and an `INSERT`, `UPDATE`, `DELETE`, `MERGE` or `TRUNCATE` whose target the model
+     does not report (#83) are all refused. When the
      parser is unavailable, read-only mode runs nothing and says why; turning read-only mode off
      runs scripts without the check. Matching keywords in the SQL text is never used instead.
    - **Residual risks (layer 2 still applies):** scalar and table-valued functions can call
@@ -665,6 +672,11 @@ hashed, never compared pairwise.
 - `connection.Manager` keeps the two consistent. A failed save rolls back the credential
   change, and deleting a profile removes its credential first, so a secret is never orphaned.
   Windows-authentication profiles never store a password.
+- **A stored password is bound to where it was saved for** (#83): the server, port, login and
+  encryption (`Profile.SamePasswordTarget`; turning on *Trust server certificate* counts as a
+  change). Saving or testing a profile whose settings changed, with the password left as it
+  was, fails on the password field ("must be entered again") instead of sending the stored
+  password to the new settings (`Manager.Update`, `Manager.PasswordFor`).
 
 **The history database (#80).** `internal/storage` keeps debugging sessions and their runs in
 SQLite, through `modernc.org/sqlite`. It is pure Go, so the build stays `CGO_ENABLED=0`, and CI
@@ -840,6 +852,11 @@ as a report. [docs/reports](../reports/README.md) describes the contents.
   the query, which makes the driver send an attention signal so the server stops working. The
   outcome is `truncated`, with `rows` or `bytes` as the reason. Timeout and caller cancellation
   are reported as `timed_out` and `cancelled`.
+- **Messages are bounded** (#83): they do not count against the row and byte limits, so a run
+  keeps at most `executor.MaxMessages` (5,000), each cut at `MaxMessageText` (8,000 characters,
+  the longest PRINT). Past the limit, one notice says the rest are not shown, the run goes on,
+  `Summary.MessagesDropped` counts them, and errors are still counted in `ErrorCount`
+  (`Summary.AddMessage`).
 - **Database context:** the batch runs on one dedicated pooled connection, switched to the
   requested database with a quoted `USE`. The connection's original database is always
   restored afterwards, even if the batch ran its own `USE`, so the next user of that pooled
@@ -1029,6 +1046,10 @@ form-action 'none'; frame-ancestors 'none'
   bundled `.ttf` (`font-src 'self'`), and the styles Monaco injects at runtime are covered by
   `style-src 'unsafe-inline'`. A manual check of the production build found no CSP violations
   in the console.
+- **Re-checked in #83** against the final frontend (Monaco, React Flow): the production bundle has
+  no `eval` or `new Function`, `index.html` has no inline script, Monaco's worker is a bundled file
+  (its `blob:` fallback is unused and blocked), and both React Flow views hide the attribution
+  link, so the app renders no external links.
 
 ### D9b. SQL editor
 
@@ -1153,6 +1174,31 @@ form-action 'none'; frame-ancestors 'none'
   never freezes typing.
 - Monaco's word-based suggestions are off, so the list contains only SQL-aware items.
 
+### D10. Security model and threat model
+
+[docs/security/threat-model.md](../security/threat-model.md) is the threat model (#83): the assets
+(credentials, SQL and history, result data, the user's database, the user's machine), the trust
+boundaries (webview ↔ bindings, Go ↔ sidecar, Go ↔ SQL Server, local files, opened `.sql` files),
+each threat with its mitigation and tests or the reason it is accepted, and which guarantees are
+hard and which best effort. The decisions above implement it; the main ones:
+
+- **Untrusted input is bounded:** results (D7c limits), server messages (5,000 per run, 8,000
+  characters each), plans (32 MB, nesting depth), opened files (16 MB, regular files only),
+  sidecar requests (16 M characters).
+- **Untrusted text is never markup:** the UI renders server data as text, reports escape it
+  (D7), and the CSP (D9a) is the second layer.
+- **Secrets stay in Go:** passwords live in Credential Manager (D7), never reach the webview,
+  logs (D8) or reports, and a stored password is sent only where it was saved for.
+- **Secrets are redacted** where text from outside is written: `security.RedactString` scrubs
+  `password=` fragments and connection-string secrets from driver and server messages in logs,
+  errors and reports.
+- **Dependencies are audited in CI:** `govulncheck` and `pnpm audit`, through `tools/auditcheck`,
+  fail the build on known vulnerabilities not accepted in `.github/audit-allowlist.txt` (each
+  entry with a reason and an expiry date). `go.mod` pins the Go toolchain to a patched release.
+
+A change that adds a boundary (a process, a network call, a file written, a binding that takes a
+path or a secret) updates the threat model in the same pull request.
+
 ## 6. Main flow: "Execute with debugging" (target design)
 
 ```
@@ -1233,6 +1279,8 @@ line, but never the connection string.
 | plan parser | `tests/plans` pins the operator graph of the estimated and actual plans of all 20 sample queries (captured from the fixture database into `fixtures/`, expected JSON in `expected/`; `-update` rewrites them), links each plan to its parsed query, and `internal/plan` fuzzes the parser |
 | diagnostics end to end (Phase 5) | `TestScenarioSuite` runs `Diagnose` with every probe approved on each scenario: the buggy query must produce the finding listed in `manifest.json` (rule ID and classification), and the corrected query must not. Scenarios no rule detects yet (03, 09) say why in `undetected` |
 | architecture | `internal/archtest` checks that core packages do not import Wails |
+| dependencies | CI's *Dependency audit* job runs `govulncheck` and `pnpm audit` through `tools/auditcheck` (D10) |
+| security | Each threat in `docs/security/threat-model.md` names the tests that check its mitigation |
 | frontend | Vitest + Testing Library for components and stores |
 
 ## 10. Future extensions

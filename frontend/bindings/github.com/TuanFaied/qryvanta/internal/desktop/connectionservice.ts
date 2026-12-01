@@ -66,7 +66,8 @@ export function Save($in: $models.ConnectionInput): $CancellablePromise<$models.
 
 /**
  * Test tries the settings in the dialog without saving them. With PasswordKeep and an
- * existing connection, the stored password is used.
+ * existing connection, the stored password is used, but only for the server and login it was
+ * saved for (connection.Profile.SamePasswordTarget); otherwise the password field asks for it.
  */
 export function Test($in: $models.ConnectionInput): $CancellablePromise<$models.TestConnectionResult> {
     return $Call.ByID(2893589520, $in);

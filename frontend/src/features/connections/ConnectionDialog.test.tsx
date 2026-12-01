@@ -50,6 +50,22 @@ describe("ConnectionDialog", () => {
     expect(onSave.mock.calls[0]![0]).toMatchObject({ passwordAction: PasswordAction.PasswordKeep, password: "" });
   });
 
+  it("asks for the password again when a test would send it to another server", async () => {
+    const onTest = vi.fn<TestFn>().mockResolvedValue({
+      ok: false,
+      server: testServer(),
+      latencyMs: 0,
+      access: null,
+      error: null,
+      fieldErrors: { password: "must be entered again: the server, login or encryption settings changed" },
+    });
+    const { user } = setup({ editing: testConnection(), onTest });
+    await user.click(screen.getByRole("button", { name: /Test/ }));
+    expect(onTest.mock.calls[0]![0]).toMatchObject({ passwordAction: PasswordAction.PasswordKeep });
+    expect(await screen.findByText("Password must be entered again: the server, login or encryption settings changed")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("can remove the saved password", async () => {
     const { user, onSave } = setup({ editing: testConnection() });
     await user.click(screen.getByLabelText("Remove saved password"));

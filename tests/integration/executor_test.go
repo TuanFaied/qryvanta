@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -180,4 +181,33 @@ func rowCounts(c *executor.Collector) []int {
 		out = append(out, len(d))
 	}
 	return out
+}
+
+// A script that prints in a loop keeps at most executor.MaxMessages messages, plus one notice,
+// and still runs to the end (threat model T-SRV-3).
+func TestExecutorCapsMessages(t *testing.T) {
+	db, _ := openFixtureDB(t, "master")
+	n := executor.MaxMessages + 250
+	sum, c := runQuery(t, db, context.Background(), fmt.Sprintf(`
+DECLARE @i int = 0;
+WHILE @i < %d
+BEGIN
+    PRINT CONCAT(N'line ', @i, N' ', REPLICATE(N'x', 100));
+    SET @i += 1;
+END;
+RAISERROR(N'the last error', 16, 1);
+SELECT 1 AS done;`, n), executor.Limits{})
+
+	if sum.Outcome != executor.OutcomeSucceeded || len(c.Data) != 1 {
+		t.Fatalf("the script must run to the end: %+v", sum.Outcome)
+	}
+	if len(sum.Messages) != executor.MaxMessages+1 || len(c.Messages) != executor.MaxMessages+1 {
+		t.Fatalf("kept %d messages, delivered %d; want %d", len(sum.Messages), len(c.Messages), executor.MaxMessages+1)
+	}
+	if last := sum.Messages[len(sum.Messages)-1]; last.Text != executor.TooManyMessages {
+		t.Errorf("last message = %q, want the notice", last.Text)
+	}
+	if sum.MessagesDropped != n+1-executor.MaxMessages || sum.ErrorCount != 1 {
+		t.Errorf("dropped %d (want %d), errors %d (want 1: counted though not kept)", sum.MessagesDropped, n+1-executor.MaxMessages, sum.ErrorCount)
+	}
 }

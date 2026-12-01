@@ -9,9 +9,12 @@ package parser
 //   - anything not modelled has Kind "unsupported" and Type = the ScriptDom class;
 //   - identifiers are unquoted; absent values are zero; unknown fields and kinds must be ignored.
 
-// ModelVersion is the QueryModel version this package understands. It changes only when a
-// field's meaning changes or a field is removed.
-const ModelVersion = 1
+// ModelVersion is the QueryModel version this package understands. It changes when a field's
+// meaning changes, a field is removed, or a field is added that consumers rely on being present:
+// an older sidecar omits it, and its absence would read as "none". Version 2 added statement
+// effects and SET option names (#44), which read-only mode depends on; a version 1 sidecar
+// reports no writes at all, so it must be refused, not used.
+const ModelVersion = 2
 
 // Span locates a node in the script. Offset and Length are UTF-16 code units; Line and Column
 // are 1-based.

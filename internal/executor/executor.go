@@ -9,6 +9,7 @@ package executor
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 )
 
@@ -233,8 +234,10 @@ type Summary struct {
 	ResultSets   []ResultSet `json:"resultSets"`
 	RowsAffected []int64     `json:"rowsAffected"`
 	Messages     []Message   `json:"messages"`
-	// ErrorCount counts error messages (Kind "error").
+	// ErrorCount counts error messages (Kind "error"), including those not kept.
 	ErrorCount int `json:"errorCount"`
+	// MessagesDropped counts the messages not kept after MaxMessages (AddMessage).
+	MessagesDropped int `json:"messagesDropped"`
 	// TruncatedBy is "rows" or "bytes" when Outcome is truncated.
 	TruncatedBy string `json:"truncatedBy"`
 	TotalRows   int    `json:"totalRows"`
@@ -254,6 +257,55 @@ type Summary struct {
 	// Error explains OutcomeFailed and OutcomeRefused. Server errors during the batch are in
 	// Messages instead.
 	Error string `json:"error"`
+}
+
+// MaxMessages bounds the messages one run keeps; MaxMessageText bounds one message's text, in
+// characters. A script that prints in a loop, or a hostile server, could otherwise grow a run
+// without limit: messages do not count against MaxRows or MaxBytes, and SQL Server's own
+// messages are at most 8,000 characters (PRINT of a varchar(8000)).
+const (
+	MaxMessages    = 5000
+	MaxMessageText = 8000
+)
+
+// TooManyMessages is the text of the message that replaces those beyond MaxMessages.
+var TooManyMessages = fmt.Sprintf("Qryvanta keeps the first %d messages of a run; the rest of this run's messages are not shown.", MaxMessages)
+
+// AddMessage records m in the summary and returns what to deliver to the sink, if anything.
+// It counts errors; truncates the text at MaxMessageText; and past MaxMessages keeps nothing
+// but a count (MessagesDropped), delivering one TooManyMessages notice in place of the first
+// message dropped.
+func (s *Summary) AddMessage(m Message) (Message, bool) {
+	if m.Kind == "error" {
+		s.ErrorCount++
+	}
+	if len(s.Messages) >= MaxMessages {
+		s.MessagesDropped++
+		if s.MessagesDropped > 1 {
+			return Message{}, false
+		}
+		m = Message{Kind: "info", Text: TooManyMessages, AfterResultSet: m.AfterResultSet, Batch: m.Batch}
+		s.Messages = append(s.Messages, m)
+		return m, true
+	}
+	m.Text = truncateText(m.Text, MaxMessageText)
+	s.Messages = append(s.Messages, m)
+	return m, true
+}
+
+// truncateText cuts s to at most n characters, marking the cut with an ellipsis.
+func truncateText(s string, n int) string {
+	if len(s) <= n { // bytes >= characters
+		return s
+	}
+	i := 0
+	for pos := range s {
+		if i == n {
+			return s[:pos] + "…"
+		}
+		i++
+	}
+	return s
 }
 
 // Sink receives results as they are read. Methods are called from the executing goroutine,

@@ -96,8 +96,11 @@ func fakeSidecar(mode string) {
 			}
 			resp["diagnostics"] = diags
 			if req.Model {
-				// Mode "model2" pretends to be a sidecar with an incompatible model version.
-				resp["modelVersion"] = map[bool]int{true: 2, false: 1}[mode == "model2"]
+				// Modes "newmodel" and "oldmodel" pretend to be sidecars with another model version.
+				resp["modelVersion"] = map[string]int{"newmodel": parser.ModelVersion + 1, "oldmodel": 1}[mode]
+				if resp["modelVersion"] == 0 {
+					resp["modelVersion"] = parser.ModelVersion
+				}
 				resp["batches"].([]map[string]any)[0]["statements"] = []map[string]any{{
 					"kind": "select", "type": "SelectStatement",
 					"span": map[string]int{"offset": 0, "length": u16len(sql), "line": 1, "column": 1},
@@ -176,10 +179,17 @@ func TestModelIsRequestedAndVersionChecked(t *testing.T) {
 		t.Fatalf("with Model: %+v", withModel)
 	}
 
-	newer := fakeClient(t, "model2", nil)
+	newer := fakeClient(t, "newmodel", nil)
 	if _, err := newer.Parse(context.Background(), "SELECT 1", parser.Options{Model: true}); !errors.Is(err, parser.ErrUnavailable) ||
-		!strings.Contains(err.Error(), "query model 2") {
+		!strings.Contains(err.Error(), fmt.Sprintf("query model %d", parser.ModelVersion+1)) {
 		t.Fatalf("incompatible model: %v", err)
+	}
+	// A sidecar from before statement effects (model 1) must not be used: read-only mode would
+	// see no writes in its model (threat model T-SC-2).
+	older := fakeClient(t, "oldmodel", nil)
+	if _, err := older.Parse(context.Background(), "INSERT dbo.T VALUES (1)", parser.Options{Model: true}); !errors.Is(err, parser.ErrUnavailable) ||
+		!strings.Contains(err.Error(), "query model 1") {
+		t.Fatalf("model 1 sidecar: %v", err)
 	}
 	// Without the model, the same sidecar is still usable.
 	if _, err := newer.Parse(context.Background(), "SELECT 1", parser.Options{}); err != nil {
