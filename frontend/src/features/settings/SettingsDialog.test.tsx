@@ -41,6 +41,14 @@ function setup(onSave = vi.fn()) {
 }
 
 describe("SettingsDialog", () => {
+  it("shows the version, commit and build in About", () => {
+    setup();
+    const about = screen.getByLabelText("About Qryvanta");
+    expect(about).toHaveTextContent("Version0.1.0-test");
+    expect(about).toHaveTextContent("Commitabc123");
+    expect(about).toHaveTextContent("Built withgo1.26, windows/amd64");
+  });
+
   it("saves edited values and closes", async () => {
     const onSave = vi.fn().mockImplementation(async (config) => ({ ok: true, config, fieldErrors: {} }));
     const { user, onOpenChange } = setup(onSave);

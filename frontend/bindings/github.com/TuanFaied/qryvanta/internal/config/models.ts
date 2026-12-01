@@ -95,6 +95,9 @@ export enum KeywordCase {
      */
     $zero = "",
 
+    /**
+     * Keyword cases.
+     */
     KeywordUpper = "upper",
     KeywordLower = "lower",
     KeywordPreserve = "preserve",
@@ -109,6 +112,9 @@ export enum LogLevel {
      */
     $zero = "",
 
+    /**
+     * Log levels.
+     */
     LogDebug = "debug",
     LogInfo = "info",
     LogWarn = "warn",
@@ -136,6 +142,9 @@ export enum Theme {
      */
     $zero = "",
 
+    /**
+     * Themes.
+     */
     ThemeDark = "dark",
     ThemeLight = "light",
     ThemeSystem = "system",

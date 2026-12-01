@@ -255,6 +255,19 @@ export function SettingsDialog({ open, onOpenChange, config, info, onSave, onLoa
                 </div>
               )}
             </Section>
+
+            <Section title="About" description="Qryvanta is open source under the Apache-2.0 license.">
+              <dl aria-label="About Qryvanta" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                <dt className="text-muted-foreground">Version</dt>
+                <dd className="selectable font-mono">{info.version.version}</dd>
+                <dt className="text-muted-foreground">Commit</dt>
+                <dd className="selectable font-mono">{info.version.commit}</dd>
+                <dt className="text-muted-foreground">Built with</dt>
+                <dd className="selectable font-mono">
+                  {info.version.goVersion}, {info.version.platform}
+                </dd>
+              </dl>
+            </Section>
           </form>
         </div>
 

@@ -14,7 +14,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/executor"
 )
 
-func runQuery(t *testing.T, db *sql.DB, ctx context.Context, sqlText string, limits executor.Limits) (executor.Summary, *executor.Collector) {
+func runQuery(t *testing.T, ctx context.Context, db *sql.DB, sqlText string, limits executor.Limits) (executor.Summary, *executor.Collector) {
 	t.Helper()
 	if limits.Timeout == 0 {
 		limits.Timeout = 30 * time.Second
@@ -40,7 +40,7 @@ func assertDatabase(t *testing.T, db *sql.DB, want string) {
 
 func TestExecutorResultsAndMessages(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
-	sum, c := runQuery(t, db, context.Background(), `
+	sum, c := runQuery(t, context.Background(), db, `
 SELECT COUNT(*) AS Orders FROM dbo.Orders;
 PRINT N'between the result sets';
 SELECT TOP (2) OrderID, Status FROM dbo.Orders ORDER BY OrderID;`, executor.Limits{})
@@ -65,7 +65,7 @@ SELECT TOP (2) OrderID, Status FROM dbo.Orders ORDER BY OrderID;`, executor.Limi
 
 func TestExecutorErrorsKeepNumberAndLine(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
-	sum, c := runQuery(t, db, context.Background(), "SELECT 1 AS one;\nSELECT 1/0 AS boom;\nSELECT 2 AS two;", executor.Limits{})
+	sum, c := runQuery(t, context.Background(), db, "SELECT 1 AS one;\nSELECT 1/0 AS boom;\nSELECT 2 AS two;", executor.Limits{})
 
 	if sum.ErrorCount != 1 {
 		t.Fatalf("summary = %+v", sum)
@@ -84,7 +84,7 @@ func TestExecutorErrorsKeepNumberAndLine(t *testing.T) {
 		t.Errorf("later statements did not run: %v", c.Data)
 	}
 
-	sum, _ = runQuery(t, db, context.Background(), "SELECT * FROM dbo.NoSuchTable;", executor.Limits{})
+	sum, _ = runQuery(t, context.Background(), db, "SELECT * FROM dbo.NoSuchTable;", executor.Limits{})
 	if sum.ErrorCount != 1 || sum.Messages[0].Number != 208 {
 		t.Errorf("invalid object: %+v", sum)
 	}
@@ -94,12 +94,12 @@ func TestExecutorLimits(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
 	const big = "SELECT a.object_id, a.name FROM sys.all_objects AS a CROSS JOIN sys.all_objects AS b"
 
-	sum, c := runQuery(t, db, context.Background(), big, executor.Limits{MaxRows: 1200})
+	sum, c := runQuery(t, context.Background(), db, big, executor.Limits{MaxRows: 1200})
 	if sum.Outcome != executor.OutcomeTruncated || sum.TruncatedBy != "rows" || sum.TotalRows != 1200 || len(c.Data[0]) != 1200 {
 		t.Fatalf("max rows: %+v (collected %d)", sum, len(c.Data[0]))
 	}
 
-	sum, _ = runQuery(t, db, context.Background(), big, executor.Limits{MaxBytes: 64 << 10})
+	sum, _ = runQuery(t, context.Background(), db, big, executor.Limits{MaxBytes: 64 << 10})
 	if sum.Outcome != executor.OutcomeTruncated || sum.TruncatedBy != "bytes" || sum.TotalBytes > 64<<10 {
 		t.Fatalf("max bytes: %+v", sum)
 	}
@@ -111,7 +111,7 @@ func TestExecutorTimeoutAndCancellation(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
 
 	start := time.Now()
-	sum, _ := runQuery(t, db, context.Background(), "WAITFOR DELAY '00:00:30'; SELECT 1;", executor.Limits{Timeout: time.Second})
+	sum, _ := runQuery(t, context.Background(), db, "WAITFOR DELAY '00:00:30'; SELECT 1;", executor.Limits{Timeout: time.Second})
 	if sum.Outcome != executor.OutcomeTimedOut || time.Since(start) > 10*time.Second {
 		t.Fatalf("timeout: %+v after %s", sum, time.Since(start))
 	}
@@ -119,7 +119,7 @@ func TestExecutorTimeoutAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { time.Sleep(300 * time.Millisecond); cancel() }()
 	start = time.Now()
-	sum, _ = runQuery(t, db, ctx, "WAITFOR DELAY '00:00:30'; SELECT 1;", executor.Limits{})
+	sum, _ = runQuery(t, ctx, db, "WAITFOR DELAY '00:00:30'; SELECT 1;", executor.Limits{})
 	if sum.Outcome != executor.OutcomeCancelled || time.Since(start) > 10*time.Second {
 		t.Fatalf("cancel: %+v after %s", sum, time.Since(start))
 	}
@@ -128,7 +128,7 @@ func TestExecutorTimeoutAndCancellation(t *testing.T) {
 
 func TestExecutorRestoresDatabaseContext(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
-	sum, c := runQuery(t, db, context.Background(), "SELECT DB_NAME() AS db; USE tempdb; SELECT DB_NAME() AS db;", executor.Limits{})
+	sum, c := runQuery(t, context.Background(), db, "SELECT DB_NAME() AS db; USE tempdb; SELECT DB_NAME() AS db;", executor.Limits{})
 	if sum.Outcome != executor.OutcomeSucceeded || c.Data[0][0][0] != "QryvantaSample" || c.Data[1][0][0] != "tempdb" {
 		t.Fatalf("summary %+v data %v", sum, c.Data)
 	}
@@ -137,7 +137,7 @@ func TestExecutorRestoresDatabaseContext(t *testing.T) {
 
 func TestExecutorValueConversion(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
-	sum, c := runQuery(t, db, context.Background(), `SELECT
+	sum, c := runQuery(t, context.Background(), db, `SELECT
 	CAST(9007199254740993 AS bigint) AS big,
 	CAST(42 AS bigint) AS small,
 	CAST(1.25 AS decimal(5,2)) AS dec,
@@ -167,7 +167,7 @@ func TestExecutorMatchesSampleQueries(t *testing.T) {
 	for _, sc := range m.Scenarios {
 		for _, e := range []expectation{sc.Buggy, sc.Correct} {
 			text := readSample(t, e.File)
-			sum, c := runQuery(t, db, context.Background(), text, executor.Limits{})
+			sum, c := runQuery(t, context.Background(), db, text, executor.Limits{})
 			if sum.Outcome != executor.OutcomeSucceeded || sum.ErrorCount != 0 || len(c.Data) != 1 || len(c.Data[0]) != e.Rows {
 				t.Errorf("%s: outcome %s, errors %d, rows %v, want %d", e.File, sum.Outcome, sum.ErrorCount, rowCounts(c), e.Rows)
 			}
@@ -188,7 +188,7 @@ func rowCounts(c *executor.Collector) []int {
 func TestExecutorCapsMessages(t *testing.T) {
 	db, _ := openFixtureDB(t, "master")
 	n := executor.MaxMessages + 250
-	sum, c := runQuery(t, db, context.Background(), fmt.Sprintf(`
+	sum, c := runQuery(t, context.Background(), db, fmt.Sprintf(`
 DECLARE @i int = 0;
 WHILE @i < %d
 BEGIN

@@ -133,7 +133,10 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 
 ## Phase 10: Open-source release ⬜
 
-- CODE_OF_CONDUCT, issue and PR templates, GitHub Actions (build, test, lint, release)
+- CODE_OF_CONDUCT, issue and PR templates
+- ✅ GitHub Actions: lint (golangci-lint, ESLint) as required checks, and a release workflow on `v*`
+  tags (full CI, stamped versions, Windows and Linux artifacts, checksums, provenance, a draft
+  release with the CHANGELOG notes) (#85)
 - NSIS installer bundling the parser sidecar, and code signing if a certificate is available
 - Documentation pass and screenshots, then v1.0.0
 

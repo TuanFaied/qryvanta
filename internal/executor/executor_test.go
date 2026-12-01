@@ -8,7 +8,8 @@ import (
 
 func TestBudgetRows(t *testing.T) {
 	b := NewBudget(Limits{MaxRows: 2})
-	if b.Add(10) != "" || b.Add(10) != "" {
+	first, second := b.Add(10), b.Add(10)
+	if first != "" || second != "" {
 		t.Fatal("first two rows must fit")
 	}
 	if got := b.Add(10); got != "rows" {

@@ -35,11 +35,11 @@ import (
 const FileName = "history.db"
 
 var (
-	// ErrNewerSchema: the database was written by a newer Qryvanta; it is left untouched.
+	// ErrNewerSchema reports that the database was written by a newer Qryvanta; it is left untouched.
 	ErrNewerSchema = errors.New("the history database was written by a newer version of Qryvanta")
-	// ErrCorrupt: the file is not a readable SQLite database, or fails its integrity check.
+	// ErrCorrupt reports that the file is not a readable SQLite database, or fails its integrity check.
 	ErrCorrupt = errors.New("the history database is damaged")
-	// ErrLocked: another process holds the database.
+	// ErrLocked reports that another process holds the database.
 	ErrLocked = errors.New("the history database is in use by another process")
 )
 

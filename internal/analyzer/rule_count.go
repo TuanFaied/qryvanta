@@ -162,7 +162,7 @@ func whereRequiresValue(where *parser.Expr, key string) bool {
 		case parser.ExprCompare:
 			return columnKey(c.Left) == key || columnKey(c.Right) == key
 		case parser.ExprIn:
-			return columnKey(c.Operand) == key && !(c.Not && c.Query != nil)
+			return columnKey(c.Operand) == key && (!c.Not || c.Query == nil)
 		case parser.ExprBetween, parser.ExprLike:
 			return columnKey(c.Operand) == key
 		}

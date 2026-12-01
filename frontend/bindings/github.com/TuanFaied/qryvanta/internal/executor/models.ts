@@ -95,6 +95,8 @@ export enum Outcome {
     $zero = "",
 
     /**
+     * Outcomes.
+     *
      * ran to completion, possibly with errors reported as messages
      */
     OutcomeSucceeded = "succeeded",
@@ -112,7 +114,7 @@ export enum Outcome {
     OutcomeCancelled = "cancelled",
 
     /**
-     * OutcomeRefused: read-only mode refused the script before anything was sent to the server
+     * OutcomeRefused means read-only mode refused the script before anything was sent to the server
      * (execution policy layer 1). Refusals says why.
      */
     OutcomeRefused = "refused",

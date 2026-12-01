@@ -9,14 +9,14 @@ import (
 type AccessLevel string
 
 const (
-	// AccessReadOnly: no permission found that lets the login change data or schema.
+	// AccessReadOnly means no permission found that lets the login change data or schema.
 	AccessReadOnly AccessLevel = "read_only"
-	// AccessMayWrite: no direct write permission, but the login can run code (for example
+	// AccessMayWrite means no direct write permission, but the login can run code (for example
 	// EXECUTE on procedures) that may change data on its behalf.
 	AccessMayWrite AccessLevel = "may_write"
-	// AccessCanWrite: the login has direct permission to change data or schema.
+	// AccessCanWrite means the login has direct permission to change data or schema.
 	AccessCanWrite AccessLevel = "can_write"
-	// AccessUnknown: the check could not be completed.
+	// AccessUnknown means the check could not be completed.
 	AccessUnknown AccessLevel = "unknown"
 )
 

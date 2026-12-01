@@ -34,6 +34,7 @@ func NewKeyringStore() KeyringStore { return KeyringStore{} }
 
 func keyringUser(profileID string) string { return "connection:" + profileID }
 
+// Set stores the secret for a profile, replacing any previous one.
 func (KeyringStore) Set(profileID, secret string) error {
 	if err := keyring.Set(KeyringService, keyringUser(profileID), secret); err != nil {
 		// The error never includes the secret itself.
@@ -42,6 +43,7 @@ func (KeyringStore) Set(profileID, secret string) error {
 	return nil
 }
 
+// Get returns the secret stored for a profile, or ErrNoCredential.
 func (KeyringStore) Get(profileID string) (string, error) {
 	s, err := keyring.Get(KeyringService, keyringUser(profileID))
 	if errors.Is(err, keyring.ErrNotFound) {
@@ -53,6 +55,7 @@ func (KeyringStore) Get(profileID string) (string, error) {
 	return s, nil
 }
 
+// Delete removes the secret stored for a profile; a missing secret is not an error.
 func (KeyringStore) Delete(profileID string) error {
 	err := keyring.Delete(KeyringService, keyringUser(profileID))
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
@@ -74,6 +77,7 @@ type MemoryStore struct {
 // NewMemoryStore returns an empty in-memory store.
 func NewMemoryStore() *MemoryStore { return &MemoryStore{secrets: map[string]string{}} }
 
+// Set stores the secret for a profile, or returns FailSet.
 func (m *MemoryStore) Set(profileID, secret string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -84,6 +88,7 @@ func (m *MemoryStore) Set(profileID, secret string) error {
 	return nil
 }
 
+// Get returns the secret stored for a profile, or ErrNoCredential.
 func (m *MemoryStore) Get(profileID string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -97,6 +102,7 @@ func (m *MemoryStore) Get(profileID string) (string, error) {
 	return s, nil
 }
 
+// Delete removes the secret stored for a profile.
 func (m *MemoryStore) Delete(profileID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -12,6 +12,7 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/app"
 	"github.com/TuanFaied/qryvanta/internal/config"
 	"github.com/TuanFaied/qryvanta/internal/executor"
+	"github.com/TuanFaied/qryvanta/internal/fsutil"
 )
 
 type planOptions struct {
@@ -154,7 +155,7 @@ func cmdPlan(ctx context.Context, args []string, opts app.Options, stdout, stder
 		doc := planDocument{Batch: p.Batch + 1, Execution: p.Execution, Statement: p.Statement, Bytes: len(p.XML), XML: p.XML}
 		if o.out != "" {
 			doc.File = filepath.Join(o.out, fmt.Sprintf("plan-%d-%d-%d.sqlplan", doc.Batch, doc.Execution, doc.Statement))
-			if err := os.WriteFile(doc.File, []byte(p.XML), 0o644); err != nil {
+			if err := fsutil.WriteFileAtomic(doc.File, []byte(p.XML), 0o644); err != nil {
 				return err
 			}
 		}

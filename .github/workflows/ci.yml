@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs the full CI first (release.yml).
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,6 +15,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint-go:
+    name: Lint (Go)
+    # Windows: the desktop adapter (Wails) builds without cgo only there.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # .golangci.yml: govet, staticcheck, errcheck, ineffassign, gosec, revive, gofmt.
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+
+  lint-frontend:
+    name: Lint (frontend)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # frontend/eslint.config.js
+      - run: pnpm lint
+
   go:
     name: Go (vet, test)
     runs-on: windows-latest

@@ -148,7 +148,7 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
   const showOutput = useCallback(() => {
     setOutputTab("results");
     if (refs.bottom.current?.isCollapsed()) refs.bottom.current.expand();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs.bottom is a stable panel ref
   }, []);
   const exec = useExecution({
     config,
@@ -222,7 +222,7 @@ export function Workbench({ info, config, onThemeChange, onSaveConfig, onLoadDef
       }
     }, 100);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the rerun tab is shown; exec and the editor are read as they are
   }, [pendingRerun, activeTab?.id]);
   // The history database: the status bar warns when it is enabled but unavailable.
   const historyStatus = useHistoryStore((s) => s.status);

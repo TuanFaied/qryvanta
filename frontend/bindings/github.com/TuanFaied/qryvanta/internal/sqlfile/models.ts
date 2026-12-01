@@ -11,6 +11,8 @@ export enum Encoding {
     $zero = "",
 
     /**
+     * Encodings Read detects and Write can use.
+     *
      * UTF8BOM is UTF-8 with a byte-order mark, which SSMS writes and sqlcmd recognises
      * without extra flags. New files are saved in this encoding.
      */

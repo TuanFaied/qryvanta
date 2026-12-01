@@ -22,6 +22,7 @@ import (
 // Step is one step of a diagnosis, in order.
 type Step string
 
+// The steps of a diagnosis.
 const (
 	StepParse     Step = "parse"     // parse with the QueryModel, and check the read-only policy
 	StepStatic    Step = "static"    // rules that need only the query
@@ -37,14 +38,15 @@ var Steps = []Step{StepParse, StepStatic, StepMetadata, StepPlan, StepProbes, St
 // StepStatus is where a step is.
 type StepStatus string
 
+// Step statuses.
 const (
 	StepRunning StepStatus = "running"
 	StepDone    StepStatus = "done"
-	// StepSkipped: the step did not apply (no connection, nothing to measure, not approved,
+	// StepSkipped means the step did not apply (no connection, nothing to measure, not approved,
 	// cancelled before it started); Reason says why.
 	StepSkipped StepStatus = "skipped"
 	StepFailed  StepStatus = "failed"
-	// StepWaiting: probes were proposed and wait for approval through RunProbes.
+	// StepWaiting means probes were proposed and wait for approval through RunProbes.
 	StepWaiting StepStatus = "waiting"
 )
 

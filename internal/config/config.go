@@ -27,6 +27,7 @@ const AppDirName = "Qryvanta"
 // Theme is the UI color theme.
 type Theme string
 
+// Themes.
 const (
 	ThemeDark   Theme = "dark"
 	ThemeLight  Theme = "light"
@@ -36,6 +37,7 @@ const (
 // LogLevel is the minimum level written to the log file.
 type LogLevel string
 
+// Log levels.
 const (
 	LogDebug LogLevel = "debug"
 	LogInfo  LogLevel = "info"
@@ -62,6 +64,7 @@ type Appearance struct {
 // KeywordCase controls how the SQL formatter writes keywords.
 type KeywordCase string
 
+// Keyword cases.
 const (
 	KeywordUpper    KeywordCase = "upper"
 	KeywordLower    KeywordCase = "lower"

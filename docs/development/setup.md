@@ -30,6 +30,8 @@ if you have go-task installed).
 | `wails3 task build:cli` | CLI build → `bin/qryvanta-cli.exe` |
 | `wails3 task common:build:sidecar` | Parser sidecar only → `bin/qryvanta-tsqlparser.exe` |
 | `wails3 task test` | `go vet`, Go tests, and frontend tests |
+| `wails3 task lint` | golangci-lint (`.golangci.yml`) and the frontend's typecheck and ESLint, as CI runs them |
+| `wails3 task build:cli VERSION=1.2.0` | Any build task takes `VERSION`, which is stamped into the binaries (release builds use the tag's version) |
 | `wails3 task common:test:sidecar` | The sidecar's .NET unit tests |
 | `wails3 task common:generate:bindings` | Regenerates TypeScript bindings after changing a bound Go service |
 | `wails3 package` | NSIS installer (requires NSIS, Phase 10) |

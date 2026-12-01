@@ -116,7 +116,7 @@ describe("StructureView", () => {
     expect(screen.getByText("~8.5 rows · estimate")).toHaveAttribute("data-count", "estimated");
     for (const label of ["b, Table or view", "WHERE, Filter"]) {
       expect(screen.getByLabelText(label)).toHaveTextContent("rows unavailable");
-      expect(screen.getByLabelText(label)).not.toHaveTextContent(/0 rows/);
+      expect(screen.getByLabelText(label)).not.toHaveTextContent(/\b0 rows/);
     }
     expect(screen.getByLabelText("Row count legend")).toHaveTextContent("never 0");
 

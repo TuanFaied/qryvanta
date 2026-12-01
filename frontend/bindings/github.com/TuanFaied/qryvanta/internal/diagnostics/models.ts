@@ -11,17 +11,17 @@ export enum Classification {
     $zero = "",
 
     /**
-     * Confirmed: the evidence proves the issue (for example `col = NULL`, or a measured fan-out).
+     * Confirmed means the evidence proves the issue (for example `col = NULL`, or a measured fan-out).
      */
     Confirmed = "confirmed",
 
     /**
-     * Potential: the query may be wrong, depending on data or intent the evidence does not settle.
+     * Potential means the query may be wrong, depending on data or intent the evidence does not settle.
      */
     Potential = "potential",
 
     /**
-     * Optimization: the query is correct, but could be faster or clearer.
+     * Optimization means the query is correct, but could be faster or clearer.
      */
     Optimization = "optimization",
 };
@@ -113,22 +113,22 @@ export enum MeasurementKind {
     $zero = "",
 
     /**
-     * MeasureFanOut: how many rows of Table share each value of Columns.
+     * MeasureFanOut measures how many rows of Table share each value of Columns.
      */
     MeasureFanOut = "fanOut",
 
     /**
-     * MeasureUnmatched: rows of Table whose Columns match no row of Other on OtherColumns.
+     * MeasureUnmatched counts rows of Table whose Columns match no row of Other on OtherColumns.
      */
     MeasureUnmatched = "unmatched",
 
     /**
-     * MeasureNulls: rows of Table where Columns[0] is NULL.
+     * MeasureNulls counts rows of Table where Columns[0] is NULL.
      */
     MeasureNulls = "nulls",
 
     /**
-     * MeasureRangeEnd: rows of Table where Columns[0] is after Values[0] and before Values[1]
+     * MeasureRangeEnd counts rows of Table where Columns[0] is after Values[0] and before Values[1]
      * (the part of the last day that BETWEEN … AND Values[0] misses).
      */
     MeasureRangeEnd = "rangeEnd",
@@ -180,6 +180,9 @@ export enum Severity {
      */
     $zero = "",
 
+    /**
+     * Severities, most severe first.
+     */
     SeverityCritical = "critical",
     SeverityHigh = "high",
     SeverityMedium = "medium",

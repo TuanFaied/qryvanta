@@ -103,7 +103,7 @@ export function CompareDialog({ open, onOpenChange, leftTab, tabs, activeConnect
     return () => {
       current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- suggestions follow the dialog and the column names; keysTouched and the tabs are read as they are
   }, [open, rightId, leftNames, rightNames]);
 
   const toggle = (list: string[], name: string) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]);

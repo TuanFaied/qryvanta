@@ -3,6 +3,7 @@ package compare
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"reflect"
 	"slices"
@@ -119,7 +120,7 @@ func TestValuesCompareBySQLSemantics(t *testing.T) {
 		{"money", "MONEY", "DECIMAL", "12.3400", "12.34", true, false},
 		{"float", "FLOAT", "REAL", 0.5, 0.5, true, false},
 		{"float vs decimal as float", "FLOAT", "DECIMAL", 0.25, "0.250", true, false},
-		{"negative zero", "FLOAT", "FLOAT", 0.0, -0.0 * 1, true, false},
+		{"negative zero", "FLOAT", "FLOAT", 0.0, math.Copysign(0, -1), true, false},
 		{"datetime precision", "DATETIME2", "DATETIME", "2026-01-31T10:00:00.5", "2026-01-31T10:00:00.5000000", true, false},
 		{"date vs datetime midnight", "DATE", "DATETIME2", "2026-01-31", "2026-01-31T00:00:00", true, false},
 		{"datetime differs", "DATETIME2", "DATETIME2", "2026-01-31T10:00:00", "2026-01-31T10:00:00.0000001", false, false},

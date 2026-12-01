@@ -1,0 +1,96 @@
+# golangci-lint v2 configuration (CI's "Lint (Go)" job; see CONTRIBUTING.md).
+#
+# A small, deliberate set: correctness (govet, staticcheck, errcheck, ineffassign), the
+# security-relevant checks of gosec, and naming (revive). Findings are fixed, not suppressed in
+# bulk; a //nolint comment names the linter and says why.
+version: "2"
+
+run:
+  # Lint the integration, parser and soak test code too.
+  build-tags:
+    - integration
+    - parser
+    - soak
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - gosec
+    - revive
+
+  settings:
+    errcheck:
+      # Closing what was only read, and best-effort cleanup, are not checked.
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (*database/sql.Rows).Close
+        - (*database/sql.Conn).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Tx).Rollback
+
+    govet:
+      enable-all: true
+      disable:
+        # Field order is chosen for readability and JSON output, not padding.
+        - fieldalignment
+        # Shadowing err in a nested scope is idiomatic Go.
+        - shadow
+
+    gosec:
+      excludes:
+        # G104 duplicates errcheck.
+        - G104
+        # G204: exec.Command with a variable runs the parser sidecar (a fixed path next to the
+        # executable, threat model T-SC-1) and, in tests, docker and the test binary itself.
+        - G204
+        # G304 and G703 (its taint-analysis form): reading a file whose path is a variable. Every
+        # such path is the user's choice (a native dialog or a CLI argument), the app's own data
+        # directory (threat model T-FS-5), or, in tools/, a file named on the tool's command line.
+        - G304
+        - G703
+        # G115: integer conversions. SQL Server types and UTF-16 offsets are converted on
+        # purpose; the values are bounded by the protocol, and tests cover the edges.
+        - G115
+
+    revive:
+      rules:
+        - name: exported
+          arguments:
+            - disableStutteringCheck
+        - name: var-naming
+        - name: package-comments
+        - name: receiver-naming
+        - name: error-naming
+        - name: error-strings
+        - name: errorf
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: range
+        - name: time-naming
+        - name: unexported-return
+        - name: context-as-argument
+          arguments:
+            # Test helpers take *testing.T first, by convention.
+            - allowTypesBefore: "*testing.T"
+        - name: context-keys-type
+        - name: blank-imports
+        - name: dot-imports
+
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      # Tests may ignore errors from cleanup and fixtures, and use weak randomness and temp files.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+
+formatters:
+  enable:
+    - gofmt

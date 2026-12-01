@@ -380,7 +380,7 @@ export function StructureView({ target, findings, activeTab, onRevealRange, rowC
     setIndex(i);
     setSelected(nodeAt(graph.statements![i]!, offset)?.id ?? null);
     // Only cursor moves select; the other values are read as they are.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only cursor moves select (see above)
   }, [cursor, cursorTab, graph]);
 
   if (!target) return <p className="px-7 pt-0.5 pb-3 text-xs text-muted-foreground">Nothing analyzed yet. Sources, joins, filters and grouping of the parsed query.</p>;

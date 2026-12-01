@@ -153,7 +153,7 @@ func (s *Store) SetNote(ctx context.Context, id, title, note string) error {
 	return nil
 }
 
-// ErrNotFound: no session has the ID.
+// ErrNotFound reports that no session has the ID.
 var ErrNotFound = errors.New("no such session in the history")
 
 // SetArtifact stores (or replaces) a session artifact: a JSON document the caller defines (the
@@ -298,6 +298,7 @@ func (s *Store) ListSessions(ctx context.Context, f Filter) ([]StoredSession, er
 	limit = min(limit, 1000)
 	q := `SELECT ` + sessionColumns + ` FROM sessions s`
 	if len(where) > 0 {
+		//nolint:gosec // G202: where holds constant SQL fragments; every value is a ? parameter.
 		q += ` WHERE ` + strings.Join(where, " AND ")
 	}
 	q += ` ORDER BY s.started_at DESC, s.id DESC LIMIT ? OFFSET ?`

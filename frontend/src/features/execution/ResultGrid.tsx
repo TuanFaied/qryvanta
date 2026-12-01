@@ -66,7 +66,7 @@ export function ResultGrid({ resultSet, label, height }: ResultGridProps) {
           maxSize: 1200,
         }),
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- widths are estimated once, when the first rows arrive (hasRows), not on every batch
     [cols, hasRows],
   );
 

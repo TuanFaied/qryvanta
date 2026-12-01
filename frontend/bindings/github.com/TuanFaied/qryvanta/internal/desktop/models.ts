@@ -199,6 +199,10 @@ export interface DatabasesResult {
     "error": MetadataError | null;
 }
 
+/**
+ * DiagnosisEvent is one step status of a diagnosis ("Execute with debugging"). The frontend drops
+ * events whose RunID is not the diagnosis it shows.
+ */
 export interface DiagnosisEvent {
     "runId": string;
     "step": app$0.Step;
@@ -220,6 +224,9 @@ export enum ErrorCode {
      */
     $zero = "",
 
+    /**
+     * Connection error codes.
+     */
     ErrPasswordRequired = "password_required",
     ErrLoginFailed = "login_failed",
     ErrCertificate = "certificate",
