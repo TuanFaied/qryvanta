@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Threat model: [docs/security/threat-model.md](docs/security/threat-model.md) (architecture D10)
+  lists the assets, trust boundaries and each threat with its mitigation and tests, or why the
+  risk is accepted, and separates hard guarantees from best effort.
+- Dependency audit in CI: `govulncheck` and `pnpm audit` fail the build on known
+  vulnerabilities, except those accepted in `.github/audit-allowlist.txt` with a reason and an
+  expiry date (`tools/auditcheck`).
+
 - Session reports in JSON, Markdown and HTML (architecture D7, [docs/reports](docs/reports/README.md)):
   - **JSON:** the public contract, report schema 1.0, published as
     `docs/reports/session-report.schema.json`. Additive changes will bump the minor version;
@@ -446,6 +453,26 @@ All notable changes to this project are documented here. The format follows
   Code of Conduct, and a CI workflow (Go, frontend, and the Wails desktop build on Windows).
 
 ### Changed
+
+- Security review (#83):
+  - **Read-only mode refuses an outdated parser sidecar.** The query model is now version 2. A
+    sidecar built before statement effects (#44) reported version 1 without the effects
+    read-only mode checks, so it let writes through to the session guard. Such a sidecar is now
+    refused (read-only mode runs nothing and says why), and so is any `INSERT`, `UPDATE`,
+    `DELETE`, `MERGE` or `TRUNCATE` whose target the parser does not report.
+  - **A saved password is sent only where it was saved for.** Changing the server, port, login
+    or encryption of a saved connection (or turning on *Trust server certificate*) now asks for
+    the password again, in Save and in Test, instead of sending the stored one to the new
+    settings.
+  - **Server messages are bounded:** a run keeps at most 5,000 messages, each at most 8,000
+    characters. Past that, a notice says the rest are not shown; the run continues and errors
+    are still counted (`Summary.messagesDropped`).
+  - **Opened `.sql` files:** only regular files are read, and the read stops at 16 MB even if
+    the file grows while it is read.
+  - **Go toolchain 1.26.11** (`toolchain` in `go.mod`): Go 1.26.0 has known vulnerabilities in
+    the standard library, including `encoding/xml`, `html/template` and `crypto/tls`.
+  - **`dompurify` 3.4.17** (a `monaco-editor` dependency) instead of 3.4.15, which has
+    low-severity advisories.
 
 - In read-only mode (the default), queries no longer run without the T-SQL parser: when the
   sidecar is missing, read-only mode refuses with the reason. Turn read-only mode off to run

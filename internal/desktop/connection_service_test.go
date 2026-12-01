@@ -267,3 +267,41 @@ func TestConnectDisconnectDelete(t *testing.T) {
 		t.Errorf("deleting twice should be harmless: %v", err)
 	}
 }
+
+// A stored password goes only to the server and login it was saved for: a test of edited
+// settings that point elsewhere asks for the password instead of sending it there.
+func TestTestDoesNotSendStoredPasswordToAnotherServer(t *testing.T) {
+	s, drv := newConnService(t)
+	created, _ := s.Save(sqlInput())
+	for name, edit := range map[string]func(p *connection.Profile){
+		"server":  func(p *connection.Profile) { p.Server = "attacker.example.com" },
+		"port":    func(p *connection.Profile) { p.Port = 1444 },
+		"login":   func(p *connection.Profile) { p.Username = "other" },
+		"trust":   func(p *connection.Profile) { p.TrustServerCertificate = true },
+		"encrypt": func(p *connection.Profile) { p.Encrypt = connection.EncryptOptional },
+	} {
+		t.Run(name, func(t *testing.T) {
+			drv.gotSecret = ""
+			p := created.Connection.Profile
+			edit(&p)
+			res, err := s.Test(context.Background(), ConnectionInput{Profile: p, PasswordAction: PasswordKeep})
+			if err != nil || res.OK || res.FieldErrors["password"] != connection.PasswordRebindMessage {
+				t.Fatalf("Test = %+v, %v; want a password field error", res, err)
+			}
+			if drv.gotSecret != "" {
+				t.Fatal("the stored password was sent")
+			}
+			if res, err := s.Save(ConnectionInput{Profile: p, PasswordAction: PasswordKeep}); err != nil || res.OK || res.FieldErrors["password"] != connection.PasswordRebindMessage {
+				t.Fatalf("Save(keep) = %+v, %v; want a password field error", res, err)
+			}
+		})
+	}
+
+	// The same server spelled in another case, and a different database, keep the password.
+	p := created.Connection.Profile
+	p.Server = strings.ToUpper(p.Server)
+	p.Database = "Other"
+	if res, _ := s.Test(context.Background(), ConnectionInput{Profile: p, PasswordAction: PasswordKeep}); !res.OK || drv.gotSecret != secret {
+		t.Fatalf("Test(same server) = %+v", res)
+	}
+}

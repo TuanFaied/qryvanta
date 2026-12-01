@@ -4,8 +4,10 @@ namespace Qryvanta.TsqlParser;
 
 // QueryModel: Qryvanta's own description of parsed T-SQL (architecture D2). ScriptDom types never
 // leave the sidecar. The model is versioned separately from the protocol: ModelVersion changes
-// when a field's meaning changes or a field is removed; adding fields or kinds does not change it,
-// and consumers must ignore what they do not know.
+// when a field's meaning changes, a field is removed, or a field is added that consumers rely on
+// being present (an older sidecar would omit it, and its absence would read as "none"). Other new
+// fields and kinds do not change it, and consumers must ignore what they do not know.
+// Version 2: statement effects and SET option names (#44), which read-only mode depends on.
 //
 // Conventions:
 // - Every node has a Span: script-absolute UTF-16 offset and length, 1-based line and column.
@@ -17,7 +19,7 @@ namespace Qryvanta.TsqlParser;
 
 internal static class ModelInfo
 {
-    public const int Version = 1;
+    public const int Version = 2;
 }
 
 internal sealed record Span(

@@ -252,3 +252,72 @@ func TestStoreRejectsNewerSchema(t *testing.T) {
 		t.Fatalf("Load() = %v", err)
 	}
 }
+
+func TestStoredPasswordIsBoundToItsServerAndLogin(t *testing.T) {
+	m, _, _ := newTestManager(t)
+	p, _ := m.Create(validSQLProfile(), secret)
+
+	moved := p
+	moved.Server = "elsewhere.example.com"
+	var ve *ValidationError
+	if _, err := m.Update(moved, KeepPassword); !errors.As(err, &ve) || ve.Fields["password"] != PasswordRebindMessage {
+		t.Fatalf("Update(keep) to another server: %v; want a password field error", err)
+	}
+	if got, _ := m.Get(p.ID); got.Server != p.Server {
+		t.Error("the refused update was saved")
+	}
+	if _, err := m.PasswordFor(moved); !errors.As(err, &ve) {
+		t.Fatalf("PasswordFor(another server): %v; want a password field error", err)
+	}
+
+	// Typing the password again moves the connection.
+	if _, err := m.Update(moved, NewPassword("for-the-new-server")); err != nil {
+		t.Fatal(err)
+	}
+	if pw, err := m.PasswordFor(moved); err != nil || pw != "for-the-new-server" {
+		t.Fatalf("PasswordFor(saved settings) = %q, %v", pw, err)
+	}
+
+	// Without a stored password there is nothing to protect.
+	if _, err := m.Update(moved, NewPassword("")); err != nil {
+		t.Fatal(err)
+	}
+	moved.Server = "third.example.com"
+	if _, err := m.Update(moved, KeepPassword); err != nil {
+		t.Fatalf("Update(keep) without a stored password: %v", err)
+	}
+	if _, err := m.PasswordFor(moved); !errors.Is(err, ErrNoCredential) {
+		t.Fatalf("PasswordFor without a password: %v; want ErrNoCredential", err)
+	}
+}
+
+func TestSamePasswordTarget(t *testing.T) {
+	base := validSQLProfile().Normalize()
+	same := base
+	same.Server = "  " + strings.ToUpper(base.Server) + " "
+	same.Database, same.Name, same.ReadOnlyIntent, same.ConnectTimeoutSeconds = "Other", "Renamed", true, 30
+	if !base.SamePasswordTarget(same) {
+		t.Error("server case, spaces, database, name and timeouts do not change where the password goes")
+	}
+	stricter := base
+	stricter.TrustServerCertificate = true
+	if base.SamePasswordTarget(stricter) {
+		t.Error("trusting any certificate weakens the protection of the password")
+	}
+	if !stricter.SamePasswordTarget(base) {
+		t.Error("validating the certificate again only strengthens it")
+	}
+	for name, edit := range map[string]func(p *Profile){
+		"server":  func(p *Profile) { p.Server = "other" },
+		"port":    func(p *Profile) { p.Port = 1444 },
+		"login":   func(p *Profile) { p.Username = "someone" },
+		"auth":    func(p *Profile) { p.Auth = AuthWindows },
+		"encrypt": func(p *Profile) { p.Encrypt = EncryptOptional },
+	} {
+		o := base
+		edit(&o)
+		if base.SamePasswordTarget(o) {
+			t.Errorf("%s changed, but the password would be sent", name)
+		}
+	}
+}

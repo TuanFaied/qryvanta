@@ -1,0 +1,14 @@
+# Known vulnerabilities accepted in Qryvanta's dependencies (tools/auditcheck, run by the
+# "Dependency audit" CI job). Each entry is an accepted risk: say why it does not affect
+# Qryvanta, and pick an expiry date, after which CI fails until the entry is looked at again.
+# See docs/security/threat-model.md, "Dependencies".
+#
+# Format: ID EXPIRES REASON
+#   ID       the advisory: GO-YYYY-NNNN, GHSA-xxxx-xxxx-xxxx or CVE-YYYY-NNNNN
+#   EXPIRES  YYYY-MM-DD, at most 90 days ahead
+#   REASON   the rest of the line
+#
+# Example:
+#   GHSA-xxxx-xxxx-xxxx 2027-03-01 only reachable through X, which Qryvanta never calls
+#
+# No accepted vulnerabilities.

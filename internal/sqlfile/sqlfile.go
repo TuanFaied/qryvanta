@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"unicode/utf8"
 
@@ -70,10 +71,19 @@ func Read(path string) (Document, error) {
 	if info.IsDir() {
 		return Document{}, fmt.Errorf("%s is a folder", info.Name())
 	}
+	if !info.Mode().IsRegular() {
+		return Document{}, fmt.Errorf("%s is not a regular file", info.Name())
+	}
 	if info.Size() > MaxSize {
 		return Document{}, ErrTooLarge
 	}
-	data, err := os.ReadFile(path)
+	// Read at most MaxSize+1 bytes, in case the file grew after Stat.
+	f, err := os.Open(path)
+	if err != nil {
+		return Document{}, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxSize+1))
 	if err != nil {
 		return Document{}, err
 	}

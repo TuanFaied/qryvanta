@@ -79,7 +79,7 @@ func TestScopeAtOutsideAStatement(t *testing.T) {
 	if s := parser.ScopeAt(nil, 0, ""); s.Found {
 		t.Error("nil result found")
 	}
-	res := &parser.Result{ModelVersion: 1, Batches: []parser.Batch{{Statements: []parser.Statement{{Kind: parser.StmtSelect, Span: parser.Span{Offset: 10, Length: 5}}}}}}
+	res := &parser.Result{ModelVersion: parser.ModelVersion, Batches: []parser.Batch{{Statements: []parser.Statement{{Kind: parser.StmtSelect, Span: parser.Span{Offset: 10, Length: 5}}}}}}
 	if s := parser.ScopeAt(res, 2, ""); s.Found {
 		t.Error("offset before the statement found")
 	}

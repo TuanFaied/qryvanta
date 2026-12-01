@@ -14,8 +14,9 @@ import (
 // result means the script may run (the session guard, layer 2, still applies).
 //
 // res must come from a parse with parser.Options{Model: true}. The check refuses what it cannot
-// verify instead of guessing: a script with syntax errors, a result without a model, statements
-// the model does not describe, and effect kinds it does not know are all refused.
+// verify instead of guessing: a script with syntax errors, a result without a model (or with
+// another model version), statements the model does not describe, effect kinds it does not know,
+// and data-changing statements whose target the model does not report are all refused.
 //
 // What it allows:
 //   - SELECT (CTEs, set operations, FOR XML/JSON), and SELECT ... INTO a local temporary table
@@ -31,7 +32,7 @@ import (
 // allowed when each one is.
 func ReadOnlyRefusals(res *parser.Result) []executor.Refusal {
 	c := &checker{seen: map[[2]int]bool{}}
-	if res == nil || res.ModelVersion == 0 {
+	if res == nil || res.ModelVersion != parser.ModelVersion {
 		return []executor.Refusal{{Line: 1, Column: 1,
 			Reason: "The parser did not describe the script, so read-only mode cannot check it."}}
 	}
@@ -75,6 +76,13 @@ func (c *checker) statement(st parser.Statement) {
 		c.refuse(st.Span, label, reason)
 		return // its effects are inside it; one refusal per statement is enough
 	}
+	if writesByKind[st.Kind] && !hasWrite(st) {
+		// Every INSERT, UPDATE, DELETE, MERGE and TRUNCATE writes somewhere, and the sidecar reports
+		// where. Without that report the statement cannot be checked, so it is refused rather than
+		// taken for one that writes nothing.
+		c.refuse(st.Span, label, "The parser did not report what this statement writes, so read-only mode refuses it.")
+		return
+	}
 	// Nested statements first, so a refusal names the innermost statement (DROP TABLE, not the
 	// IF around it); the container's own effects then add only what no nested statement covers.
 	for _, s := range st.Body {
@@ -107,6 +115,11 @@ func (c *checker) effect(e parser.Effect, label string) {
 	default:
 		c.refuse(e.Span, label, "Uses a construct that read-only mode does not recognise, so it refuses it.")
 	}
+}
+
+// writesByKind are the statement kinds that always write a target.
+var writesByKind = map[string]bool{
+	parser.StmtInsert: true, parser.StmtUpdate: true, parser.StmtDelete: true, parser.StmtMerge: true, parser.StmtTruncate: true,
 }
 
 const writesAllowed = "Read-only mode allows writes only to local temporary tables (#name) and table variables."

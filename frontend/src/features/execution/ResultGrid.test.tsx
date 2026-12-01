@@ -56,6 +56,21 @@ describe("ResultGrid", () => {
     expect(cell(0, 1)).toHaveTextContent("Colombo");
   });
 
+  // Threat model T-UI-1: result values and column names come from the server and are shown as
+  // text, never parsed as markup.
+  it("shows hostile values and column names as plain text", () => {
+    const hostile = `<img src=x onerror="alert(1)"><a href="javascript:alert(2)">x</a>`;
+    const { container } = render(
+      <ResultGrid
+        resultSet={{ index: 0, batch: 0, columns: [{ name: hostile, type: "NVARCHAR", nullable: true }], rows: [[hostile]] }}
+        label="Result 1"
+      />,
+    );
+    expect(container.querySelector("img, a, script")).toBeNull();
+    expect(cell(0, 0)).toHaveTextContent(hostile);
+    expect(screen.getByRole("columnheader")).toHaveTextContent(hostile);
+  });
+
   it("copies a cell, a shift-selected range, and everything", async () => {
     render(<ResultGrid resultSet={resultSet} label="Result 1" />);
     const grid = screen.getByRole("grid", { name: "Result 1" });

@@ -471,6 +471,27 @@ qryvanta-cli compare --conn fixtures --left tests/sample_queries/01_employees_wi
   - `2`: usage error;
   - `4`: a query failed, or the columns cannot be compared (missing, or incompatible types).
 
+## Dependency audit
+
+CI's *Dependency audit* job fails on known vulnerabilities in Go modules, the Go standard library
+and npm packages (threat model T-DEP-1). To run it locally:
+
+```bash
+go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+GOOS=windows govulncheck -format json ./... > govulncheck.json
+go run ./tools/auditcheck -allowlist .github/audit-allowlist.txt -format govulncheck govulncheck.json
+(cd frontend && pnpm audit --json > ../pnpm-audit.json)
+go run ./tools/auditcheck -allowlist .github/audit-allowlist.txt -format pnpm pnpm-audit.json
+```
+
+- **Go:** a vulnerability fails only when Qryvanta's code calls it. One in the standard library is
+  fixed by raising `toolchain` in `go.mod` to the patched release; Go downloads it automatically.
+- **npm:** every advisory fails. Update the package, or add an override in
+  `frontend/pnpm-workspace.yaml` when a dependency pins a vulnerable version.
+- **Accepting a risk:** when there is no fix and the vulnerability does not affect Qryvanta, add
+  `ID EXPIRES REASON` to `.github/audit-allowlist.txt`, with an expiry date at most 90 days
+  ahead. CI fails again after it expires.
+
 ## Notes
 
 - `frontend/dist/.gitkeep` is committed so that `go build` and `go test ./...` work on a fresh clone

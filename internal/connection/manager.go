@@ -149,6 +149,9 @@ func (m *Manager) Update(p Profile, pw PasswordChange) (Profile, error) {
 	if prevErr != nil && !errors.Is(prevErr, ErrNoCredential) {
 		return Profile{}, prevErr
 	}
+	if hadPrev && p.UsesPassword() && !pw.Set && !old.SamePasswordTarget(p) {
+		return Profile{}, passwordRebind()
+	}
 
 	var apply func() error
 	switch {
@@ -230,6 +233,25 @@ func (m *Manager) HasPassword(id string) (bool, error) {
 // logged, or included in errors.
 func (m *Manager) Password(id string) (string, error) {
 	return m.creds.Get(id)
+}
+
+// PasswordFor returns the password stored for the saved profile p.ID, to connect with the
+// settings in p (a connection test of edited settings). If p would send it somewhere the saved
+// profile does not (SamePasswordTarget), it returns a *ValidationError on the password field
+// instead. With no stored password it returns ErrNoCredential, as Password does.
+func (m *Manager) PasswordFor(p Profile) (string, error) {
+	saved, err := m.Get(p.ID)
+	if err != nil {
+		return "", err
+	}
+	pw, err := m.creds.Get(p.ID)
+	if err != nil {
+		return "", err
+	}
+	if !saved.SamePasswordTarget(p) {
+		return "", passwordRebind()
+	}
+	return pw, nil
 }
 
 func indexOf(profiles []Profile, id string) int {

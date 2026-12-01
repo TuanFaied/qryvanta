@@ -40,6 +40,7 @@ function run(extra: Partial<Run> = {}): Run {
       rowsAffected: [3],
       messages: [],
       errorCount: 1,
+      messagesDropped: 0,
       truncatedBy: "",
       totalRows: 0,
       totalBytes: 0,
@@ -55,6 +56,21 @@ function run(extra: Partial<Run> = {}): Run {
 }
 
 describe("MessagesView", () => {
+  // Threat model T-UI-1: text from the server is shown as text, never parsed as markup.
+  it("shows hostile message text and procedure names as plain text", () => {
+    const hostile = `<img src=x onerror="alert(1)"><script>alert(2)</script>`;
+    const { container } = render(
+      <MessagesView
+        run={run({ messages: [msg({ text: hostile }), msg({ kind: "info", number: 0, text: hostile }), msg({ procedure: hostile, line: 3 })] })}
+        timeoutSeconds={30}
+        onRevealLine={vi.fn()}
+      />,
+    );
+    expect(container.querySelector("img, script")).toBeNull();
+    expect(screen.getAllByText(hostile)).toHaveLength(2);
+    expect(screen.getByText(`Msg 207, Level 16, State 1, Procedure ${hostile}, Line 3`)).toBeInTheDocument();
+  });
+
   it("formats errors like SQL Server tools", () => {
     expect(messageHeader(msg({}))).toBe("Msg 207, Level 16, State 1, Line 2");
     expect(messageHeader(msg({ procedure: "dbo.p", line: 0 }))).toBe("Msg 207, Level 16, State 1, Procedure dbo.p");

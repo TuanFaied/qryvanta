@@ -2,6 +2,8 @@ module github.com/TuanFaied/qryvanta
 
 go 1.26.0
 
+toolchain go1.26.11
+
 require (
 	github.com/golang-sql/sqlexp v0.1.0
 	github.com/microsoft/go-mssqldb v1.11.2
