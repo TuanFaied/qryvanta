@@ -17,6 +17,7 @@ type Fake struct {
 	Statements func(sql string) []parser.Statement
 }
 
+// Parse returns one batch holding the whole script, with a model when asked for.
 func (f Fake) Parse(_ context.Context, sql string, opts parser.Options) (*parser.Result, error) {
 	if f.Err != nil {
 		return nil, f.Err
@@ -37,5 +38,8 @@ func (f Fake) Parse(_ context.Context, sql string, opts parser.Options) (*parser
 	return res, nil
 }
 
+// Check reports the fake as available.
 func (Fake) Check(context.Context) parser.Status { return parser.Status{Available: true} }
-func (Fake) Close() error                        { return nil }
+
+// Close does nothing.
+func (Fake) Close() error { return nil }

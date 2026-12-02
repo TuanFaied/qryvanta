@@ -22,6 +22,9 @@ func TestVersion(t *testing.T) {
 	if code != 0 || !strings.HasPrefix(out, "qryvanta ") {
 		t.Fatalf("version: code=%d out=%q", code, out)
 	}
+	if code, flagOut, _ := runCLI(t, "--version"); code != 0 || flagOut != out {
+		t.Fatalf("--version: code=%d out=%q, want %q", code, flagOut, out)
+	}
 	code, out, _ = runCLI(t, "version", "--json")
 	var v map[string]string
 	if code != 0 || json.Unmarshal([]byte(out), &v) != nil || v["version"] == "" {

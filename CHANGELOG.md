@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Release workflow (`.github/workflows/release.yml`): a `v*` tag runs the full CI, stamps the
+  tag's version into the Go binaries, the parser sidecar and the Windows resources, builds the
+  desktop app and the CLI for Windows and Linux, writes `SHA256SUMS.txt` and build provenance, and
+  creates a draft release with the CHANGELOG section as its notes. CONTRIBUTING.md describes the
+  release steps.
+- Lint in CI: golangci-lint (`.golangci.yml`) and ESLint (`frontend/eslint.config.js`), with
+  `wails3 task lint` to run both locally.
+- `qryvanta-cli --version`, and an About section in Settings with the version, commit and build.
+
 - Soak test (`go test -tags soak ./tests/soak/`, run in CI): hundreds of queries, cancellations,
   parses, analyses and parser crashes, checking that goroutines, processes, pooled connections and
   memory stay bounded and that shutdown releases them. Measured startup time and memory are in
@@ -460,6 +469,11 @@ All notable changes to this project are documented here. The format follows
   Code of Conduct, and a CI workflow (Go, frontend, and the Wails desktop build on Windows).
 
 ### Changed
+
+- Lint findings fixed across the code (#85), without behaviour changes: doc comments, simpler
+  conditions, `qryvanta-cli plan --out` writes plan files atomically, and two tests that could not
+  fail now can (a regular expression with a stray control character, and a "negative zero" that
+  was positive).
 
 - Error handling and resource usage (#84):
   - **Lost connections:** a query whose connection is lost (server restart, killed session,

@@ -49,7 +49,7 @@ type Logger struct {
 // floor. When the application log level is Debug, the floor drops to Info, so the component's
 // routine messages are available exactly when someone is debugging.
 func (l *Logger) ForComponent(name string, floor slog.Level) *slog.Logger {
-	h := &floorHandler{next: l.Logger.Handler(), app: l.Level, floor: floor}
+	h := &floorHandler{next: l.Handler(), app: l.Level, floor: floor}
 	return slog.New(h).With("component", name)
 }
 
@@ -130,7 +130,7 @@ func New(opts Options) (*Logger, error) {
 	if opts.Extra != nil {
 		writers = append(writers, opts.Extra)
 	}
-	var w io.Writer = io.Discard
+	w := io.Discard
 	if len(writers) > 0 {
 		w = io.MultiWriter(writers...)
 	}
@@ -196,10 +196,12 @@ func NewRedactingHandler(next slog.Handler) *RedactingHandler {
 	return &RedactingHandler{next: next}
 }
 
+// Enabled reports whether the wrapped handler takes records at level.
 func (h *RedactingHandler) Enabled(ctx context.Context, level slog.Level) bool {
 	return h.next.Enabled(ctx, level)
 }
 
+// Handle redacts the record's message and attributes, then passes it on.
 func (h *RedactingHandler) Handle(ctx context.Context, r slog.Record) error {
 	out := slog.NewRecord(r.Time, r.Level, security.RedactString(r.Message), r.PC)
 	r.Attrs(func(a slog.Attr) bool {
@@ -209,6 +211,7 @@ func (h *RedactingHandler) Handle(ctx context.Context, r slog.Record) error {
 	return h.next.Handle(ctx, out)
 }
 
+// WithAttrs returns a handler that adds the attributes, redacted.
 func (h *RedactingHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	red := make([]slog.Attr, len(attrs))
 	for i, a := range attrs {
@@ -217,6 +220,7 @@ func (h *RedactingHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	return &RedactingHandler{next: h.next.WithAttrs(red)}
 }
 
+// WithGroup returns a handler that puts later attributes in the named group.
 func (h *RedactingHandler) WithGroup(name string) slog.Handler {
 	return &RedactingHandler{next: h.next.WithGroup(name)}
 }

@@ -69,6 +69,9 @@ export enum Source {
      */
     $zero = "",
 
+    /**
+     * Sources, most trusted first.
+     */
     SourceProbe = "probe",
     SourceActual = "actual",
     SourceEstimated = "estimated",

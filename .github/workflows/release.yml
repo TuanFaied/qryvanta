@@ -1,0 +1,189 @@
+name: Release
+
+# A tag v* (for example v1.0.0 or v1.1.0-rc.1) runs the full CI, builds and packages every
+# artifact with the tag's version stamped in, writes SHA-256 checksums and build provenance, and
+# creates a draft GitHub release whose notes are the CHANGELOG section for that version. A
+# maintainer checks the draft and publishes it by hand (CONTRIBUTING.md, "Releasing").
+#
+# A manual run (Actions > Release > Run workflow) builds the same artifacts with the version
+# given, as a dry run: they are uploaded to the run, and no release or attestation is made.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp (SemVer, for example 0.0.0-dryrun.1). A manual run creates no release."
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      numeric: ${{ steps.version.outputs.numeric }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then v="$GITHUB_REF_NAME"; else v="$INPUT_VERSION"; fi
+          go run ./tools/release version "$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Release notes
+        run: |
+          go run ./tools/release notes "${{ steps.version.outputs.version }}" > release-notes.md
+          cat release-notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    name: Windows (desktop app and CLI)
+    needs: [version, ci]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: Stamp the version into the Windows resources and the installer config
+        shell: bash
+        run: go run ./tools/release stamp "$VERSION"
+      - name: Build the desktop app (with the parser sidecar) and the CLI
+        shell: bash
+        run: |
+          wails3 task build VERSION="$VERSION"
+          wails3 task build:cli VERSION="$VERSION"
+      - name: Check the stamped versions
+        shell: bash
+        run: |
+          ./bin/qryvanta-cli.exe --version
+          ./bin/qryvanta-cli.exe --version | grep -qF "qryvanta $VERSION "
+          ./bin/qryvanta-tsqlparser.exe --version
+          ./bin/qryvanta-tsqlparser.exe --version | grep -qF "qryvanta-tsqlparser $VERSION"
+      # The Windows installer (NSIS, bundling the sidecar) is added by #86.
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p out/desktop out/cli
+          cp bin/qryvanta.exe bin/qryvanta-tsqlparser.exe LICENSE out/desktop/
+          cp bin/qryvanta-cli.exe bin/qryvanta-tsqlparser.exe LICENSE out/cli/
+          mkdir -p dist
+          (cd out/desktop && 7z a -tzip "../../dist/qryvanta-$VERSION-windows-x64.zip" .)
+          (cd out/cli && 7z a -tzip "../../dist/qryvanta-cli-$VERSION-windows-x64.zip" .)
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux (CLI)
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build the CLI and the parser sidecar
+        run: |
+          mkdir -p out
+          CGO_ENABLED=0 go build -trimpath \
+            -ldflags="-s -w -X github.com/TuanFaied/qryvanta/internal/version.Version=$VERSION -X github.com/TuanFaied/qryvanta/internal/version.Commit=$(git rev-parse --short HEAD)" \
+            -o out/qryvanta-cli ./cmd/qryvanta-cli
+          dotnet publish sidecar/tsqlparser -c Release -r linux-x64 -o publish -p:Version="$VERSION"
+          cp publish/qryvanta-tsqlparser LICENSE out/
+          ./out/qryvanta-cli --version | grep -qF "qryvanta $VERSION "
+          ./out/qryvanta-tsqlparser --version | grep -qF "qryvanta-tsqlparser $VERSION"
+      - name: Package
+        run: |
+          mkdir -p dist
+          chmod 0755 out/qryvanta-cli out/qryvanta-tsqlparser
+          tar -czf "dist/qryvanta-cli-$VERSION-linux-x64.tar.gz" -C out qryvanta-cli qryvanta-tsqlparser LICENSE
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Checksums, provenance and draft release
+    needs: [version, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the draft release
+      id-token: write # build provenance
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          mv dist/release-notes.md .
+          cd dist
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v4
+        if: github.event_name == 'push'
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qryvanta-${{ env.VERSION }}
+          path: dist/*
+      - name: Create the draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=(--draft --verify-tag --title "Qryvanta $VERSION" --notes-file release-notes.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${flags[@]}" dist/*

@@ -25,6 +25,7 @@ type Database struct {
 // ObjectKind classifies schema objects.
 type ObjectKind string
 
+// Object kinds.
 const (
 	KindTable     ObjectKind = "table"
 	KindView      ObjectKind = "view"

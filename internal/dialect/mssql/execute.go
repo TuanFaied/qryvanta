@@ -260,10 +260,7 @@ func runBatch(runCtx, ctx context.Context, conn *sql.Conn, b executor.Batch, arg
 
 	var lost error // set when a fatal server error ended the session
 loop:
-	for {
-		if runCtx.Err() != nil || sinkErr != nil {
-			break
-		}
+	for runCtx.Err() == nil && sinkErr == nil {
 		switch m := retmsg.Message(runCtx).(type) {
 		case sqlexp.MsgNotice:
 			if msg, ok := toMessage(m.Message, "info", len(sum.ResultSets)); ok {

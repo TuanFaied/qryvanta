@@ -53,6 +53,7 @@ type ConnectionInput struct {
 // ErrorCode classifies connection failures so the UI can show specific guidance.
 type ErrorCode string
 
+// Connection error codes.
 const (
 	ErrPasswordRequired ErrorCode = "password_required"
 	ErrLoginFailed      ErrorCode = "login_failed"

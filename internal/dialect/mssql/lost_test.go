@@ -26,7 +26,7 @@ func TestIsLostConnection(t *testing.T) {
 		"fatal server":    mssqldb.Error{Number: 596, Class: 21, Message: "Cannot continue the execution because the session is in the kill state."},
 		"fatal converted": &connection.ServerError{Number: 596, Class: 21},
 		"text only":       errors.New("Read: EOF"),
-		"forcibly closed": errors.New("wsarecv: An existing connection was forcibly closed by the remote host."),
+		"forcibly closed": errors.New("wsarecv: An existing connection was forcibly closed by the remote host."), //nolint:revive // error-strings: the text Windows sends
 	}
 	for name, err := range lost {
 		if !isLostConnection(err) {

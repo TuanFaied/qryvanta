@@ -14,6 +14,7 @@ import (
 // Severity says how much a finding matters.
 type Severity string
 
+// Severities, most severe first.
 const (
 	SeverityCritical      Severity = "critical"
 	SeverityHigh          Severity = "high"
@@ -46,11 +47,11 @@ func (s Severity) Valid() bool { return s.Rank() < 5 }
 type Classification string
 
 const (
-	// Confirmed: the evidence proves the issue (for example `col = NULL`, or a measured fan-out).
+	// Confirmed means the evidence proves the issue (for example `col = NULL`, or a measured fan-out).
 	Confirmed Classification = "confirmed"
-	// Potential: the query may be wrong, depending on data or intent the evidence does not settle.
+	// Potential means the query may be wrong, depending on data or intent the evidence does not settle.
 	Potential Classification = "potential"
-	// Optimization: the query is correct, but could be faster or clearer.
+	// Optimization means the query is correct, but could be faster or clearer.
 	Optimization Classification = "optimization"
 )
 
@@ -161,13 +162,13 @@ type Finding struct {
 type MeasurementKind string
 
 const (
-	// MeasureFanOut: how many rows of Table share each value of Columns.
+	// MeasureFanOut measures how many rows of Table share each value of Columns.
 	MeasureFanOut MeasurementKind = "fanOut"
-	// MeasureUnmatched: rows of Table whose Columns match no row of Other on OtherColumns.
+	// MeasureUnmatched counts rows of Table whose Columns match no row of Other on OtherColumns.
 	MeasureUnmatched MeasurementKind = "unmatched"
-	// MeasureNulls: rows of Table where Columns[0] is NULL.
+	// MeasureNulls counts rows of Table where Columns[0] is NULL.
 	MeasureNulls MeasurementKind = "nulls"
-	// MeasureRangeEnd: rows of Table where Columns[0] is after Values[0] and before Values[1]
+	// MeasureRangeEnd counts rows of Table where Columns[0] is after Values[0] and before Values[1]
 	// (the part of the last day that BETWEEN … AND Values[0] misses).
 	MeasureRangeEnd MeasurementKind = "rangeEnd"
 )

@@ -56,7 +56,19 @@ tasks:
       - task: common:install:frontend:deps
       - pnpm -C frontend test
 
+  lint:
+    summary: Runs every linter (Go and frontend), as CI does
+    cmds:
+      - task: lint:go
+      - task: lint:frontend
+
+  lint:go:
+    summary: Runs golangci-lint with .golangci.yml (install golangci-lint v2, see CONTRIBUTING.md)
+    cmds:
+      - golangci-lint run ./...
+
   lint:frontend:
-    summary: Type-checks the frontend
+    summary: Type-checks and lints the frontend (ESLint, frontend/eslint.config.js)
     cmds:
       - pnpm -C frontend typecheck
+      - pnpm -C frontend lint

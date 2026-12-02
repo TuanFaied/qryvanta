@@ -29,10 +29,10 @@ import (
 	"github.com/TuanFaied/qryvanta/internal/storage"
 )
 
-// ErrUnavailable: history is off, or its database cannot be used.
+// ErrUnavailable reports that history is off, or its database cannot be used.
 var ErrUnavailable = errors.New("history is not available")
 
-// ErrNotFound: no session has the ID.
+// ErrNotFound reports that no session has the ID.
 var ErrNotFound = storage.ErrNotFound
 
 // Artifact kinds.

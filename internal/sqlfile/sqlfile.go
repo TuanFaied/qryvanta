@@ -25,6 +25,7 @@ import (
 // Encoding names a file encoding. The values are part of the frontend contract.
 type Encoding string
 
+// Encodings Read detects and Write can use.
 const (
 	// UTF8BOM is UTF-8 with a byte-order mark, which SSMS writes and sqlcmd recognises
 	// without extra flags. New files are saved in this encoding.

@@ -30,6 +30,7 @@ import (
 // Source says where a count comes from.
 type Source string
 
+// Sources, most trusted first.
 const (
 	SourceProbe     Source = "probe"
 	SourceActual    Source = "actual"

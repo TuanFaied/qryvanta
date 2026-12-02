@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Copy, Save } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { backend, type NodeGap, type PlanClause, type PlanGraph, type PlanOperator, type PlanStatement } from "@/services/backend";
 import type { Run } from "@/stores/execution-store";
@@ -38,12 +38,14 @@ export function PlanView({ run, onRevealRange, loadGraph, loadXml }: PlanViewPro
   const [selected, setSelected] = useState<PlanOperator | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Load each plan's graph once; new plans arrive while an actual run is still going.
+  // Load each plan's graph once; new plans arrive while an actual run is still going. The loader
+  // is an effect event: a caller passing a new function each render does not restart loading.
+  const loadGraphOf = useEffectEvent((index: number) => graphOf(index));
   useEffect(() => {
     let cancelled = false;
     for (const p of run.plans) {
       if (graphs[p.index]) continue;
-      graphOf(p.index)
+      loadGraphOf(p.index)
         .then((g) => !cancelled && setGraphs((all) => ({ ...all, [p.index]: g })))
         .catch((err: unknown) =>
           !cancelled &&

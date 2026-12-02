@@ -228,7 +228,7 @@ func rejectsNull(e *parser.Expr, names []string) bool {
 		return on(e.Left) || on(e.Right)
 	case parser.ExprIn:
 		// NULL NOT IN (an empty subquery) is true.
-		return on(e.Operand) && !(e.Not && e.Query != nil)
+		return on(e.Operand) && (!e.Not || e.Query == nil)
 	case parser.ExprBetween, parser.ExprLike:
 		return on(e.Operand)
 	}

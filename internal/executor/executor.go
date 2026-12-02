@@ -202,13 +202,14 @@ type BatchSink interface {
 // Outcome is how an execution ended.
 type Outcome string
 
+// Outcomes.
 const (
 	OutcomeSucceeded Outcome = "succeeded" // ran to completion, possibly with errors reported as messages
 	OutcomeFailed    Outcome = "failed"    // the batch could not run (connection, database not found, ...)
 	OutcomeTruncated Outcome = "truncated" // a row or size limit stopped reading; the query was cancelled
 	OutcomeTimedOut  Outcome = "timed_out"
 	OutcomeCancelled Outcome = "cancelled"
-	// OutcomeRefused: read-only mode refused the script before anything was sent to the server
+	// OutcomeRefused means read-only mode refused the script before anything was sent to the server
 	// (execution policy layer 1). Refusals says why.
 	OutcomeRefused Outcome = "refused"
 )
@@ -371,22 +372,26 @@ type Collector struct {
 	Plans    []Plan
 }
 
+// Plan keeps a plan document.
 func (c *Collector) Plan(p Plan) error {
 	c.Plans = append(c.Plans, p)
 	return nil
 }
 
+// ResultSet starts a result set.
 func (c *Collector) ResultSet(index int, columns []Column) error {
 	c.Columns = append(c.Columns, columns)
 	c.Data = append(c.Data, nil)
 	return nil
 }
 
+// Rows appends rows to a result set.
 func (c *Collector) Rows(index int, rows [][]Value) error {
 	c.Data[index] = append(c.Data[index], rows...)
 	return nil
 }
 
+// Message keeps a server message.
 func (c *Collector) Message(m Message) error {
 	c.Messages = append(c.Messages, m)
 	return nil

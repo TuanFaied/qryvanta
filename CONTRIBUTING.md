@@ -24,12 +24,38 @@ go test ./...
 ```
 
 ```bash
+golangci-lint run ./...
+```
+
+```bash
 pnpm -C frontend typecheck
+```
+
+```bash
+pnpm -C frontend lint
 ```
 
 ```bash
 pnpm -C frontend test
 ```
+
+`wails3 task lint` runs both linters. Install golangci-lint v2 (CI uses v2.15.0):
+
+```bash
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+```
+
+### Linting
+
+- **Go:** [.golangci.yml](.golangci.yml) enables a small, deliberate set: `govet`, `staticcheck`,
+  `errcheck`, `ineffassign`, `gosec` (the security-relevant checks) and `revive` (naming and doc
+  comments), plus `gofmt`. Lint covers the `integration`, `parser` and `soak` test code too.
+- **Frontend:** [frontend/eslint.config.js](frontend/eslint.config.js) uses ESLint's and
+  typescript-eslint's recommended rules and the rules of hooks.
+- **Fix findings; do not suppress them in bulk.** When a finding is wrong for one line, suppress it
+  on that line and say why: `//nolint:gosec // G202: the name is quoted by QuoteIdent` or
+  `// eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per tab`. A rule that does not
+  fit the project is excluded in the config, with the reason next to it.
 
 ## Guidelines
 
@@ -65,7 +91,8 @@ pnpm -C frontend test
 
    Examples: `feat/3-connection-profiles`, `fix/12-settings-timeout-validation`, `docs/7-threat-model`.
 3. Open a pull request against `main` using the template, and link the issue with `Closes #<n>`.
-4. CI (Go vet/test, frontend typecheck/test/build, and the Wails desktop build) must pass.
+4. CI must pass: Go and frontend lint, Go vet/test, frontend typecheck/test/build, the parser
+   sidecar, the Wails desktop build, the dependency audit and the integration tests.
 5. Pull requests are squash-merged, so the PR title becomes the commit on `main`.
 
 ## Commit messages and PR titles
@@ -80,6 +107,47 @@ docs: describe probe approval flow
 
 Scopes match package or feature names: `config`, `logging`, `connection`, `executor`, `parser`,
 `analyzer`, `plan`, `ui`, `cli`, `ci`, and so on.
+
+## Releasing
+
+Releases are built by [.github/workflows/release.yml](.github/workflows/release.yml) from a tag.
+Versions follow [SemVer](https://semver.org/): `v1.2.0` for a release, `v1.2.0-rc.1` for a
+pre-release.
+
+1. **Prepare the CHANGELOG** in a pull request: rename `## [Unreleased]` to
+   `## [1.2.0] - YYYY-MM-DD` (today's date), add an empty `## [Unreleased]` above it, and merge.
+   A pre-release needs no section of its own; its notes are the Unreleased section.
+2. **Tag the merged commit on `main`** and push the tag:
+
+   ```bash
+   git tag -a v1.2.0 -m "Qryvanta 1.2.0"
+   ```
+
+   ```bash
+   git push origin v1.2.0
+   ```
+
+3. **The workflow** then:
+   - runs the full CI (lint, tests, sidecar, desktop build, audit, integration);
+   - stamps the version into `internal/version` (Go linker flags), the parser sidecar
+     (`-p:Version`), the Windows version resource (`build/windows/info.json`) and the installer
+     config (`build/config.yml`), with `tools/release stamp`;
+   - builds the desktop app with its sidecar, and the CLI for Windows and Linux (each with its
+     sidecar), and checks that each reports the version;
+   - packages them (`qryvanta-<version>-windows-x64.zip`, `qryvanta-cli-<version>-windows-x64.zip`,
+     `qryvanta-cli-<version>-linux-x64.tar.gz`), writes `SHA256SUMS.txt`, and records build
+     provenance (`actions/attest-build-provenance`);
+   - creates a **draft** GitHub release titled "Qryvanta 1.2.0", with the CHANGELOG section as its
+     notes (`tools/release notes`), marked as a pre-release when the version has a suffix.
+
+   A release version without a CHANGELOG section fails before anything is built.
+4. **Check the draft:** download an artifact, check it against `SHA256SUMS.txt` and with
+   `gh attestation verify <file> --repo TuanFaied/qryvanta`, run it, and read the notes. Then
+   publish the draft by hand. A bad draft is deleted, and its tag too, before trying again.
+
+**Dry run:** *Actions > Release > Run workflow* with a version such as `0.0.0-dryrun.1` builds and
+uploads the same artifacts to the run, without a release or attestations. A test tag such as
+`v0.0.0-test.1` makes a real draft; delete the draft and the tag afterwards.
 
 ## Labels
 

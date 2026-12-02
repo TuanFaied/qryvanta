@@ -87,6 +87,7 @@ func (Metadata) objects(ctx context.Context, db *sql.DB, database string) ([]sch
 	}
 	// q is a bracket-quoted identifier produced by QuoteIdent, so it cannot break out of the
 	// three-part name.
+	//nolint:gosec // G202: the only value concatenated in is the database name, quoted by QuoteIdent; names are parameters.
 	query := `SELECT s.name, o.name, RTRIM(o.type)
 FROM ` + q + `.sys.objects AS o
 JOIN ` + q + `.sys.schemas AS s ON s.schema_id = o.schema_id
@@ -143,6 +144,7 @@ func (Metadata) columns(ctx context.Context, db *sql.DB, database, schemaName, o
 		return nil, schema.ErrObjectNotFound
 	}
 
+	//nolint:gosec // G202: the only value concatenated in is the database name, quoted by QuoteIdent; names are parameters.
 	query := `SELECT
 	c.column_id,
 	c.name,
@@ -272,6 +274,7 @@ WHERE o.object_id = @id`, id).Scan(&t.Schema, &t.Name, &kind)
 		return schema.Table{}, fmt.Errorf("%w: %s is not a table or view", schema.ErrObjectNotFound, name)
 	}
 
+	//nolint:gosec // G202: the only value concatenated in is the database name, quoted by QuoteIdent; names are parameters.
 	rows, err := db.QueryContext(ctx, `SELECT c.name, TYPE_NAME(c.system_type_id), t.name, c.max_length, c.precision, c.scale,
 	c.is_nullable, ISNULL(c.collation_name, N'')
 FROM `+q+`.sys.columns AS c
@@ -302,6 +305,7 @@ ORDER BY c.column_id`, id)
 	}
 
 	t.Keys = [][]string{}
+	//nolint:gosec // G202: the only value concatenated in is the database name, quoted by QuoteIdent; names are parameters.
 	rows, err = db.QueryContext(ctx, `SELECT i.index_id, c.name
 FROM `+q+`.sys.indexes AS i
 JOIN `+q+`.sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
@@ -333,6 +337,7 @@ ORDER BY i.index_id, ic.key_ordinal`, id)
 	}
 
 	t.ForeignKeys = []schema.ForeignKey{}
+	//nolint:gosec // G202: the only value concatenated in is the database name, quoted by QuoteIdent; names are parameters.
 	rows, err = db.QueryContext(ctx, `SELECT fk.name, pc.name, rs.name, rt.name, rc.name
 FROM `+q+`.sys.foreign_keys AS fk
 JOIN `+q+`.sys.foreign_key_columns AS fkc ON fkc.constraint_object_id = fk.object_id

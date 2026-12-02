@@ -25,8 +25,6 @@ func init() {
 	application.RegisterEvent[ProbeEvent](EventProbe)
 }
 
-// DiagnosisEvent is one step status of a diagnosis ("Execute with debugging"). The frontend drops
-// events whose RunID is not the diagnosis it shows.
 // EventProbe announces that one approved probe finished, so the row-count overlay can update
 // before the whole run ends.
 const EventProbe = "qryvanta:probe"
@@ -37,6 +35,8 @@ type ProbeEvent struct {
 	ProbeID    string `json:"probeId"`
 }
 
+// DiagnosisEvent is one step status of a diagnosis ("Execute with debugging"). The frontend drops
+// events whose RunID is not the diagnosis it shows.
 type DiagnosisEvent struct {
 	RunID  string         `json:"runId"`
 	Step   app.Step       `json:"step"`

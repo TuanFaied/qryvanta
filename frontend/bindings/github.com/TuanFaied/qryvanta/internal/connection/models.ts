@@ -11,23 +11,23 @@ export enum AccessLevel {
     $zero = "",
 
     /**
-     * AccessReadOnly: no permission found that lets the login change data or schema.
+     * AccessReadOnly means no permission found that lets the login change data or schema.
      */
     AccessReadOnly = "read_only",
 
     /**
-     * AccessMayWrite: no direct write permission, but the login can run code (for example
+     * AccessMayWrite means no direct write permission, but the login can run code (for example
      * EXECUTE on procedures) that may change data on its behalf.
      */
     AccessMayWrite = "may_write",
 
     /**
-     * AccessCanWrite: the login has direct permission to change data or schema.
+     * AccessCanWrite means the login has direct permission to change data or schema.
      */
     AccessCanWrite = "can_write",
 
     /**
-     * AccessUnknown: the check could not be completed.
+     * AccessUnknown means the check could not be completed.
      */
     AccessUnknown = "unknown",
 };

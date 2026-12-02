@@ -212,7 +212,7 @@ export default function SqlEditor(props: SqlEditorProps) {
       currentTab.current = null;
     };
     // The editor is created once; option changes are applied by the effects below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is created once (see above)
   }, []);
 
   // Show the active tab's model, creating it on first use.
@@ -237,7 +237,7 @@ export default function SqlEditor(props: SqlEditorProps) {
     if (entry.viewState) editor.restoreViewState(entry.viewState);
     editor.focus();
     // value is read only when the model is created; later changes go through the next effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- value is read only when the model is created (see above)
   }, [tabId]);
 
   // Apply content changes that did not come from typing (a file opened into this tab).

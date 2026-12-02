@@ -60,6 +60,8 @@ export enum Step {
     $zero = "",
 
     /**
+     * The steps of a diagnosis.
+     *
      * parse with the QueryModel, and check the read-only policy
      */
     StepParse = "parse",
@@ -109,18 +111,21 @@ export enum StepStatus {
      */
     $zero = "",
 
+    /**
+     * Step statuses.
+     */
     StepRunning = "running",
     StepDone = "done",
 
     /**
-     * StepSkipped: the step did not apply (no connection, nothing to measure, not approved,
+     * StepSkipped means the step did not apply (no connection, nothing to measure, not approved,
      * cancelled before it started); Reason says why.
      */
     StepSkipped = "skipped",
     StepFailed = "failed",
 
     /**
-     * StepWaiting: probes were proposed and wait for approval through RunProbes.
+     * StepWaiting means probes were proposed and wait for approval through RunProbes.
      */
     StepWaiting = "waiting",
 };

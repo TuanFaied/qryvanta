@@ -65,6 +65,9 @@ export enum ObjectKind {
      */
     $zero = "",
 
+    /**
+     * Object kinds.
+     */
     KindTable = "table",
     KindView = "view",
     KindProcedure = "procedure",

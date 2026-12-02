@@ -37,6 +37,7 @@ const SchemaVersion = "1.0"
 // Format is a report format.
 type Format string
 
+// Report formats.
 const (
 	JSON     Format = "json"
 	Markdown Format = "md"

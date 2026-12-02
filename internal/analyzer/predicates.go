@@ -190,7 +190,7 @@ func (r rangeSet) disjoint(o rangeSet) bool {
 		return false
 	}
 	c := lo.Cmp(hi)
-	return c > 0 || (c == 0 && !(loInc && hiInc))
+	return c > 0 || (c == 0 && (!loInc || !hiInc))
 }
 
 // within reports whether every value of r is in o (r implies o).

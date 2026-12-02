@@ -22,9 +22,10 @@ const usage = `Qryvanta command-line interface
 
 Usage:
   qryvanta-cli <command> [flags]
+  qryvanta-cli --version
 
 Commands:
-  version        Print version information
+  version        Print version information (also --version)
   config path    Print the configuration file path
   config show    Print the effective configuration (JSON)
   connections list [--json]
@@ -161,6 +162,7 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	fs := flag.NewFlagSet("qryvanta-cli", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	configPath := fs.String("config", "", "configuration file path")
+	showVersion := fs.Bool("version", false, "print version information")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -168,6 +170,9 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return fmt.Errorf("%w: %v", errUsage, err)
 	}
 	rest := fs.Args()
+	if *showVersion {
+		return cmdVersion(nil, stdout)
+	}
 	if len(rest) == 0 {
 		return flag.ErrHelp
 	}
