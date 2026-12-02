@@ -137,7 +137,10 @@ Details: [phase-1-plan.md](phase-1-plan.md)
 - ✅ GitHub Actions: lint (golangci-lint, ESLint) as required checks, and a release workflow on `v*`
   tags (full CI, stamped versions, Windows and Linux artifacts, checksums, provenance, a draft
   release with the CHANGELOG notes) (#85)
-- NSIS installer bundling the parser sidecar, and code signing if a certificate is available
+- ✅ Windows installer (NSIS): per-user by default, all-users option, the app with its parser
+  sidecar and the CLI, optional desktop shortcut and PATH, WebView2 when missing, upgrades that
+  keep user data, an uninstaller that deletes user data only when asked; a portable zip; code
+  signing in the release workflow when a certificate is configured (#86)
 - Documentation pass and screenshots, then v1.0.0
 
 ## Later

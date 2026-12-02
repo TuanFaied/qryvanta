@@ -115,6 +115,15 @@ Commands:
                  QRYVANTA_PARSER_PATH). --model prints the query model as JSON.
                  Exit codes: 0 no errors, 1 syntax errors or parser unavailable,
                  2 usage error.
+  data paths [--json]
+                 Where your Qryvanta data is: settings, connections and history,
+                 logs, the window's WebView2 data, and how many connections have a
+                 password in Windows Credential Manager.
+  data remove --yes [--json]
+                 Delete all of it, including the saved passwords. Close Qryvanta
+                 first. It cannot be undone. With --config, only the files of that
+                 configuration are deleted (not the logs or window data). The Windows
+                 uninstaller runs this when you ask it to remove your data.
 
 Global flags:
   --config PATH  Use this configuration file instead of the default
@@ -198,6 +207,8 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return cmdHistory(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout)
 	case "report":
 		return cmdReport(ctx, rest[1:], app.Options{ConfigPath: *configPath, DisableFileLog: true}, stdout, stderr)
+	case "data":
+		return cmdData(rest[1:], app.Options{ConfigPath: *configPath}, stdout)
 	case "help":
 		return flag.ErrHelp
 	default:

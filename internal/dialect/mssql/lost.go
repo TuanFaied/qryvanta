@@ -53,8 +53,10 @@ func isLostConnection(err error) bool {
 		return se.Class >= 20
 	}
 	var ne *net.OpError
-	if errors.As(err, &ne) && !ne.Timeout() {
-		return true
+	if errors.As(err, &ne) {
+		// A connection that could not be opened was never a session: the server is down or
+		// unreachable, which the caller reports as such.
+		return ne.Op != "dial" && !ne.Timeout()
 	}
 	// go-mssqldb wraps some network errors as text.
 	msg := strings.ToLower(err.Error())

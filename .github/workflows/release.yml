@@ -58,9 +58,11 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   windows:
-    name: Windows (desktop app and CLI)
+    name: Windows (installers, portable zip, CLI)
     needs: [version, ci]
     runs-on: windows-latest
+    outputs:
+      signed: ${{ steps.certificate.outputs.signed }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -96,16 +98,59 @@ jobs:
           ./bin/qryvanta-cli.exe --version | grep -qF "qryvanta $VERSION "
           ./bin/qryvanta-tsqlparser.exe --version
           ./bin/qryvanta-tsqlparser.exe --version | grep -qF "qryvanta-tsqlparser $VERSION"
-      # The Windows installer (NSIS, bundling the sidecar) is added by #86.
+      # Signing is optional: with the WINDOWS_SIGN_PFX_BASE64 and WINDOWS_SIGN_PASSWORD secrets the
+      # executables, the sidecar, the uninstaller and the installers are signed; without them the
+      # build is unsigned and the release notes say so (SmartScreen warns about unsigned programs).
+      - name: Certificate
+        id: certificate
+        shell: bash
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+        run: |
+          if [ -z "$PFX_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No signing certificate configured: the build is unsigned."
+            exit 0
+          fi
+          printf '%s' "$PFX_BASE64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
+          echo "QRYVANTA_SIGN_PFX=$RUNNER_TEMP/sign.pfx" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Sign the executables
+        if: steps.certificate.outputs.signed == 'true'
+        env:
+          QRYVANTA_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build/windows/sign.ps1 bin/qryvanta.exe bin/qryvanta-cli.exe bin/qryvanta-tsqlparser.exe
+      - name: NSIS
+        shell: bash
+        run: |
+          if ! command -v makensis >/dev/null; then
+            if [ ! -x "/c/Program Files (x86)/NSIS/makensis.exe" ]; then choco install nsis --no-progress -y; fi
+            echo "C:/Program Files (x86)/NSIS" >> "$GITHUB_PATH"
+          fi
+      - name: Installers (per user, and for all users)
+        shell: bash
+        env:
+          QRYVANTA_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          SIGN: ${{ steps.certificate.outputs.signed == 'true' && '1' || '' }}
+        run: |
+          makensis -VERSION
+          wails3 task windows:nsis VERSION="$VERSION" INSTALL_SCOPE=user QRYVANTA_SIGN="$SIGN"
+          wails3 task windows:nsis VERSION="$VERSION" INSTALL_SCOPE=machine QRYVANTA_SIGN="$SIGN"
+      - name: Remove the certificate
+        if: always() && steps.certificate.outputs.signed == 'true'
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/sign.pfx"
       - name: Package
         shell: bash
         run: |
-          mkdir -p out/desktop out/cli
-          cp bin/qryvanta.exe bin/qryvanta-tsqlparser.exe LICENSE out/desktop/
-          cp bin/qryvanta-cli.exe bin/qryvanta-tsqlparser.exe LICENSE out/cli/
-          mkdir -p dist
-          (cd out/desktop && 7z a -tzip "../../dist/qryvanta-$VERSION-windows-x64.zip" .)
+          mkdir -p out/portable out/cli dist
+          cp bin/qryvanta.exe bin/qryvanta-cli.exe bin/qryvanta-tsqlparser.exe out/portable/
+          cp LICENSE out/portable/LICENSE.txt
+          cp bin/qryvanta-cli.exe bin/qryvanta-tsqlparser.exe out/cli/
+          cp LICENSE out/cli/LICENSE.txt
+          (cd out/portable && 7z a -tzip "../../dist/qryvanta-$VERSION-windows-x64-portable.zip" .)
           (cd out/cli && 7z a -tzip "../../dist/qryvanta-cli-$VERSION-windows-x64.zip" .)
+          cp "bin/qryvanta-$VERSION-windows-x64-setup.exe" "bin/qryvanta-$VERSION-windows-x64-setup-all-users.exe" dist/
           ls -l dist
       - uses: actions/upload-artifact@v7
         with:
@@ -165,8 +210,21 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
+        env:
+          SIGNED: ${{ needs.windows.outputs.signed }}
         run: |
           mv dist/release-notes.md .
+          if [ "$SIGNED" != true ]; then
+            cat >> release-notes.md <<EOF
+
+          ### Unsigned build
+
+          The Windows files of this release are not code-signed. Windows SmartScreen may show
+          "Windows protected your PC" when you start the installer. Check that the file's SHA-256
+          matches \`SHA256SUMS.txt\` (or run \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`),
+          then choose **More info** and **Run anyway**.
+          EOF
+          fi
           cd dist
           sha256sum -- * > SHA256SUMS.txt
           cat SHA256SUMS.txt

@@ -134,16 +134,33 @@ pre-release.
      config (`build/config.yml`), with `tools/release stamp`;
    - builds the desktop app with its sidecar, and the CLI for Windows and Linux (each with its
      sidecar), and checks that each reports the version;
-   - packages them (`qryvanta-<version>-windows-x64.zip`, `qryvanta-cli-<version>-windows-x64.zip`,
-     `qryvanta-cli-<version>-linux-x64.tar.gz`), writes `SHA256SUMS.txt`, and records build
-     provenance (`actions/attest-build-provenance`);
+   - signs the Windows executables, the uninstaller and the installers when a certificate is
+     configured (below);
+   - packages them, writes `SHA256SUMS.txt`, and records build provenance
+     (`actions/attest-build-provenance`). The artifacts are:
+     - `qryvanta-<version>-windows-x64-setup.exe` (per-user installer);
+     - `…-setup-all-users.exe` (per-machine installer);
+     - `qryvanta-<version>-windows-x64-portable.zip`;
+     - `qryvanta-cli-<version>-windows-x64.zip`;
+     - `qryvanta-cli-<version>-linux-x64.tar.gz`;
    - creates a **draft** GitHub release titled "Qryvanta 1.2.0", with the CHANGELOG section as its
-     notes (`tools/release notes`), marked as a pre-release when the version has a suffix.
+     notes (`tools/release notes`), marked as a pre-release when the version has a suffix. An
+     unsigned build gets a note on SmartScreen and how to check the download.
 
    A release version without a CHANGELOG section fails before anything is built.
 4. **Check the draft:** download an artifact, check it against `SHA256SUMS.txt` and with
    `gh attestation verify <file> --repo TuanFaied/qryvanta`, run it, and read the notes. Then
    publish the draft by hand. A bad draft is deleted, and its tag too, before trying again.
+
+**Code signing** is optional. Add two repository secrets (*Settings > Secrets and variables >
+Actions*), and the next release is signed:
+
+- `WINDOWS_SIGN_PFX_BASE64`: the Authenticode certificate as a base64-encoded `.pfx`
+  (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("cert.pfx"))`);
+- `WINDOWS_SIGN_PASSWORD`: its password.
+
+`build/windows/sign.ps1` signs with SHA-256 and an RFC 3161 timestamp. The certificate file
+exists on the runner only while the Windows job runs. Without the secrets, the build is unsigned.
 
 **Dry run:** *Actions > Release > Run workflow* with a version such as `0.0.0-dryrun.1` builds and
 uploads the same artifacts to the run, without a release or attestations. A test tag such as

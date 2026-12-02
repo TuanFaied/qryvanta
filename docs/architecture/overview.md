@@ -673,6 +673,12 @@ hashed, never compared pairwise.
 - Secrets: Windows Credential Manager through `github.com/zalando/go-keyring`, as generic
   credentials named `Qryvanta:connection:<profile id>`. Passwords are never logged, and
   connection strings are never logged in full.
+- **Removing a user's data (#86):** `app.FindUserData` and `app.RemoveUserData` (`qryvanta-cli data
+  paths|remove`) know everything Qryvanta keeps for the OS user. They delete the saved passwords
+  of every profile first, then the config folder's own files, the logs and the WebView2 profile.
+  A folder is removed only once it is empty, and with a non-default `--config` only that
+  config's files go. The Windows uninstaller runs it only when the user ticks *Delete my
+  Qryvanta data too*; installs and upgrades never touch user data.
 - `connection.Manager` keeps the two consistent. A failed save rolls back the credential
   change, and deleting a profile removes its credential first, so a secret is never orphaned.
   Windows-authentication profiles never store a password.

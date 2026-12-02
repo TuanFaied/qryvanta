@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Windows installer (#86): `qryvanta-<version>-windows-x64-setup.exe` installs for the current
+  user without administrator rights, and `…-setup-all-users.exe` installs for everyone.
+  - **Installs:** the app, the T-SQL parser sidecar and `qryvanta-cli`, a Start menu entry, an
+    optional desktop shortcut, optionally the CLI on `PATH`, and the WebView2 runtime when it is
+    missing.
+  - **Upgrades:** they keep settings, connections, saved passwords and history.
+  - **Uninstalling:** your data is deleted only when you tick *Delete my Qryvanta data too*, and
+    the dialog lists what that includes.
+  - **Releases:** they add a portable zip, and are code-signed when a certificate is configured;
+    otherwise the release notes explain the SmartScreen warning.
+- `qryvanta-cli data paths` shows where Qryvanta keeps your data, and `qryvanta-cli data remove
+  --yes` deletes it, including the saved passwords in Windows Credential Manager.
+
 - Release workflow (`.github/workflows/release.yml`): a `v*` tag runs the full CI, stamps the
   tag's version into the Go binaries, the parser sidecar and the Windows resources, builds the
   desktop app and the CLI for Windows and Linux, writes `SHA256SUMS.txt` and build provenance, and
@@ -537,6 +550,10 @@ All notable changes to this project are documented here. The format follows
   at 260 px and 300 px, so they no longer collapse on narrow windows.
 
 ### Fixed
+
+- A server that is down or refuses connections is no longer reported as "the connection to the
+  server was lost" when connecting: only a session that existed can be lost (found while testing
+  the installer, #86).
 
 - The integration test for the lock timeout updated a row to its own value, which READ COMMITTED
   readers can skip, so it sometimes passed without waiting on a lock. It now changes the value.
