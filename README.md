@@ -66,7 +66,37 @@ imports Wails, and a test enforces this. Read the full [architecture document](d
 
 ## Install
 
-There are no releases yet. Build from source as described below.
+There are no releases yet; build from source as described below. Each release will offer these
+Windows downloads (x64, Windows 10 or later):
+
+| File | For |
+|---|---|
+| `qryvanta-<version>-windows-x64-setup.exe` | **Most people.** Installs for you only, in `%LOCALAPPDATA%\Programs\Qryvanta`, without administrator rights. |
+| `qryvanta-<version>-windows-x64-setup-all-users.exe` | Installing for every user of the computer, in `C:\Program Files\Qryvanta` (asks for administrator rights). |
+| `qryvanta-<version>-windows-x64-portable.zip` | Running without installing: unzip anywhere and start `qryvanta.exe`. |
+| `qryvanta-cli-<version>-windows-x64.zip`, `qryvanta-cli-<version>-linux-x64.tar.gz` | The command-line tool only. |
+
+- **What the installer adds:**
+  - the app;
+  - the T-SQL parser it uses to check scripts;
+  - `qryvanta-cli`;
+  - a Start menu entry.
+
+  It can also add a desktop shortcut and put the CLI on `PATH`. It installs Microsoft's WebView2 runtime if it is missing (Windows 11 has it).
+- **Upgrading:** run the new installer over the old one. Your settings, connections, saved
+  passwords and history are kept.
+- **Uninstalling:** use *Settings > Apps*. Your data stays unless you tick *Delete my Qryvanta data too*.
+  That option deletes:
+  - your settings and connections, and their saved passwords;
+  - the query history with its SQL text;
+  - the logs and the window layout.
+
+  `qryvanta-cli data paths` shows where all of this is.
+- **Unsigned builds:** until a code-signing certificate is set up, the downloads are not signed,
+  and Windows SmartScreen may say "Windows protected your PC". First check the download: its
+  SHA-256 must match `SHA256SUMS.txt` on the release page, or verify it with
+  `gh attestation verify <file> --repo TuanFaied/qryvanta`. Then choose *More info > Run anyway*.
+  The release notes say whether a release is signed.
 
 ## Command line
 

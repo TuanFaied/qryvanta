@@ -97,14 +97,14 @@ tasks:
         sh: 'wails3 tool docker-mounts'
 
   package:
-    summary: Packages the application
+    summary: Packages the application (NSIS installer by default; INSTALL_SCOPE=user or machine)
     cmds:
       - task: '{{if eq (.FORMAT | default "nsis") "msix"}}create:msix:package{{else}}create:nsis:installer{{end}}'
         vars:
-          INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
+          INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "user"}}'
     vars:
       FORMAT: '{{.FORMAT | default "nsis"}}'
-      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
+      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "user"}}'
 
   generate:syso:
     summary: Generates Windows `.syso` file
@@ -115,26 +115,46 @@ tasks:
       ARCH: '{{.ARCH | default ARCH}}'
 
   create:nsis:installer:
-    summary: Creates an NSIS installer
-    dir: build/windows/nsis
+    summary: Builds the app and the CLI, then the NSIS installer (INSTALL_SCOPE=user or machine)
     deps:
       - task: build
+      - task: :build:cli
+    cmds:
+      - task: nsis
+        vars:
+          INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "user"}}'
+          ARCH: '{{.ARCH | default ARCH}}'
+
+  nsis:
+    summary: Makes the NSIS installer (project.nsi) from the app, the parser sidecar and the CLI already in bin
+    desc: |
+      The release workflow runs this after signing the binaries. QRYVANTA_SIGN=1 signs the
+      uninstaller and the installer too (build/windows/sign.ps1).
+    dir: build/windows/nsis
     preconditions:
       - sh: '[ "{{.INSTALL_SCOPE}}" = "user" ] || [ "{{.INSTALL_SCOPE}}" = "machine" ]'
         msg: "INSTALL_SCOPE must be 'user' or 'machine', got '{{.INSTALL_SCOPE}}'"
+      - sh: test -f "{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}-cli.exe" && test -f "{{.ROOT_DIR}}/{{.BIN_DIR}}/qryvanta-tsqlparser.exe"
+        msg: "Build the app and the CLI first (wails3 task build, wails3 task build:cli)"
     cmds:
       # Create the Microsoft WebView2 bootstrapper if it doesn't exist
       - wails3 generate webview2bootstrapper -dir "{{.ROOT_DIR}}/build/windows/nsis"
-      - |
-        {{if eq OS "windows"}}
-        makensis {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}\{{.BIN_DIR}}\{{.APP_NAME}}.exe" project.nsi
-        {{else}}
-        makensis {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}.exe" project.nsi
-        {{end}}
+      - >-
+        makensis -DWAILS_INSTALL_SCOPE={{.INSTALL_SCOPE}}
+        -DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{fromSlash (printf "%s/%s/%s.exe" .ROOT_DIR .BIN_DIR .APP_NAME)}}"
+        -DQRYVANTA_BIN_DIR="{{fromSlash (printf "%s/%s" .ROOT_DIR .BIN_DIR)}}"
+        -DINFO_PRODUCTVERSION={{.NUMERIC_VERSION}} -DQRYVANTA_VERSION={{.VERSION}}
+        -DQRYVANTA_OUTFILE="{{fromSlash (printf "%s/%s/%s-%s-windows-%s-setup%s.exe" .ROOT_DIR .BIN_DIR .APP_NAME .VERSION .ARCH_NAME (ternary "-all-users" "" (eq .INSTALL_SCOPE "machine")))}}"
+        {{if eq .QRYVANTA_SIGN "1"}}-DQRYVANTA_SIGN=1{{end}}
+        project.nsi
     vars:
       ARCH: '{{.ARCH | default ARCH}}'
       ARG_FLAG: '{{if eq .ARCH "amd64"}}AMD64{{else}}ARM64{{end}}'
-      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
+      ARCH_NAME: '{{if eq .ARCH "amd64"}}x64{{else}}arm64{{end}}'
+      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "user"}}'
+      # Windows version resources take numbers only: 1.2.0-rc.1 -> 1.2.0.
+      NUMERIC_VERSION: '{{regexReplaceAll "[-+].*$" .VERSION ""}}'
+      QRYVANTA_SIGN: '{{.QRYVANTA_SIGN | default ""}}'
 
   create:msix:package:
     summary: Creates an MSIX package
@@ -179,19 +199,3 @@ tasks:
       # Certificate vars are optional: if unset, `wails3 tool sign` falls back to
       # the certificate configured globally via `wails3 setup`.
       - wails3 tool sign --input "{{.BIN_DIR}}/{{.APP_NAME}}.exe" {{if .SIGN_CERTIFICATE}}--certificate "{{.SIGN_CERTIFICATE}}"{{end}} {{if .SIGN_THUMBPRINT}}--thumbprint "{{.SIGN_THUMBPRINT}}"{{end}} {{if .TIMESTAMP_SERVER}}--timestamp "{{.TIMESTAMP_SERVER}}"{{end}}
-
-  sign:installer:
-    summary: Signs the NSIS installer
-    desc: |
-      Creates and signs the NSIS installer.
-      Set SIGN_CERTIFICATE or SIGN_THUMBPRINT to override the certificate
-      configured globally via `wails3 setup` (~/.config/wails/defaults.yaml).
-      Password is retrieved from system keychain (run: wails3 setup signing)
-    deps:
-      - task: create:nsis:installer
-        vars:
-          INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
-    vars:
-      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
-    cmds:
-      - wails3 tool sign --input "build/windows/nsis/{{.APP_NAME}}-installer.exe" {{if .SIGN_CERTIFICATE}}--certificate "{{.SIGN_CERTIFICATE}}"{{end}} {{if .SIGN_THUMBPRINT}}--thumbprint "{{.SIGN_THUMBPRINT}}"{{end}} {{if .TIMESTAMP_SERVER}}--timestamp "{{.TIMESTAMP_SERVER}}"{{end}}

@@ -155,6 +155,18 @@ jobs:
       - name: Bindings are up to date
         shell: bash
         run: git diff --exit-code -- frontend/bindings
+      # The installer script is compiled on every change, not only at release time (#86).
+      - name: Windows installer (NSIS)
+        shell: bash
+        run: |
+          if ! command -v makensis >/dev/null; then
+            if [ ! -x "/c/Program Files (x86)/NSIS/makensis.exe" ]; then choco install nsis --no-progress -y; fi
+            export PATH="/c/Program Files (x86)/NSIS:$PATH"
+          fi
+          makensis -VERSION
+          wails3 task windows:nsis VERSION=0.0.0-ci INSTALL_SCOPE=user
+          wails3 task windows:nsis VERSION=0.0.0-ci INSTALL_SCOPE=machine
+          ls -l bin/*-setup*.exe
 
   audit:
     name: Dependency audit

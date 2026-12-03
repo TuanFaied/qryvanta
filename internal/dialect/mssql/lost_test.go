@@ -41,7 +41,11 @@ func TestIsLostConnection(t *testing.T) {
 		"syntax":      mssqldb.Error{Number: 102, Class: 15, Message: "Incorrect syntax near 'FROM'."},
 		"permission":  &connection.ServerError{Number: 229, Class: 14},
 		"net timeout": &net.OpError{Op: "read", Err: timeoutErr{}},
-		"plain":       errors.New("something else"),
+		// A server that is down was never connected: not a lost session (#86 found this).
+		"dial refused": fmt.Errorf("unable to open tcp connection with host 'localhost:14333': %w",
+			&net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}),
+		"dial text": errors.New("unable to open tcp connection with host 'localhost:14333': dial tcp [::1]:14333: connectex: No connection could be made because the target machine actively refused it."), //nolint:revive // error-strings: the text Windows sends
+		"plain":     errors.New("something else"),
 	}
 	for name, err := range kept {
 		if isLostConnection(err) {

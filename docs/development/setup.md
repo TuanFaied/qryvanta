@@ -34,7 +34,7 @@ if you have go-task installed).
 | `wails3 task build:cli VERSION=1.2.0` | Any build task takes `VERSION`, which is stamped into the binaries (release builds use the tag's version) |
 | `wails3 task common:test:sidecar` | The sidecar's .NET unit tests |
 | `wails3 task common:generate:bindings` | Regenerates TypeScript bindings after changing a bound Go service |
-| `wails3 package` | NSIS installer (requires NSIS, Phase 10) |
+| `wails3 package` | The Windows installer (needs NSIS): builds the app and the CLI, then `bin/qryvanta-<version>-windows-x64-setup.exe`. See "Windows installer" |
 
 ## Testing the UI without touching your settings
 
@@ -493,6 +493,59 @@ qryvanta-cli compare --conn fixtures --left tests/sample_queries/01_employees_wi
   - `1`: different or incomplete;
   - `2`: usage error;
   - `4`: a query failed, or the columns cannot be compared (missing, or incompatible types).
+
+## Windows installer
+
+`build/windows/nsis/project.nsi` makes the installer (#86). It installs `qryvanta.exe`, the parser
+sidecar next to it, `qryvanta-cli.exe` and `LICENSE.txt`, and a Start menu entry. Two options are
+off by default: a desktop shortcut, and *Add the CLI to PATH*. It installs the WebView2 runtime
+when missing. Users can review the license, the components and the folder.
+
+Install NSIS 3 (`winget install NSIS.NSIS`, or `choco install nsis`), then:
+
+```powershell
+wails3 package
+```
+
+```powershell
+wails3 task windows:nsis VERSION=1.2.0-rc.1 INSTALL_SCOPE=machine
+```
+
+The first builds the app and the CLI, then the per-user installer. The second packages what is
+already in `bin/` (CI and the release workflow use it after signing).
+
+- **Install scope** is chosen when the installer is built:
+  - `INSTALL_SCOPE=user` (the default) installs into `%LOCALAPPDATA%\Programs\Qryvanta` with no
+    administrator rights, registered under HKCU;
+  - `machine` installs into `C:\Program Files\Qryvanta` for all users, asks for administrator
+    rights, and is registered under HKLM.
+
+  Releases ship both (`…-setup.exe`, `…-setup-all-users.exe`).
+- **Upgrades** install into the folder the previous version used (`InstallLocation` in the
+  uninstall key) and replace only program files. User data lives elsewhere and is never touched:
+  - `%AppData%\Qryvanta`: config, connections, history;
+  - `%LocalAppData%\Qryvanta\logs`;
+  - `%AppData%\qryvanta.exe`: the WebView2 profile;
+  - Windows Credential Manager: saved passwords.
+
+  Options not chosen again (desktop shortcut, PATH) are removed. The installer asks to close
+  Qryvanta while it runs.
+- **PATH** is changed by `build/windows/nsis/path.ps1`. It edits the registry value as it is
+  (unexpanded `REG_EXPAND_SZ`), because NSIS strings cannot hold a long PATH and .NET's API would
+  expand `%VARIABLES%` for good. The uninstaller removes the entry again.
+- **Uninstall** deletes only the files the installer put there, then the folder if it is empty. It
+  asks whether to delete the user's data too, and lists what that includes. If yes, it runs
+  `qryvanta-cli data remove --yes`, which deletes the saved passwords (from the profile IDs), the
+  config folder's own files, the logs and the WebView2 profile.
+  - That covers the user running the uninstaller only; other users of an all-users install keep
+    theirs.
+  - Silent: `uninstall.exe /S` keeps the data; `uninstall.exe /S /REMOVEUSERDATA` deletes it.
+- **Signing:** `QRYVANTA_SIGN=1` signs the uninstaller and the installer during `makensis` with
+  `build/windows/sign.ps1`. It reads a `.pfx` from `QRYVANTA_SIGN_PFX` and its password from
+  `QRYVANTA_SIGN_PASSWORD`. The release workflow signs when the `WINDOWS_SIGN_PFX_BASE64` and
+  `WINDOWS_SIGN_PASSWORD` secrets are set (CONTRIBUTING.md, "Releasing").
+- **CI** compiles both installers on every pull request (desktop job), so a broken script fails
+  there and not at release time.
 
 ## Dependency audit
 

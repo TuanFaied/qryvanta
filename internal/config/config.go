@@ -24,6 +24,9 @@ const SchemaVersion = 1
 // AppDirName is the directory name used under the OS config and cache directories.
 const AppDirName = "Qryvanta"
 
+// FileName is the config file's name in that directory.
+const FileName = "config.json"
+
 // Theme is the UI color theme.
 type Theme string
 
@@ -250,7 +253,7 @@ func DefaultPath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("locate user config directory: %w", err)
 	}
-	return filepath.Join(dir, AppDirName, "config.json"), nil
+	return filepath.Join(dir, AppDirName, FileName), nil
 }
 
 // Load reads the config file at path. A missing file returns Default() and no error.
