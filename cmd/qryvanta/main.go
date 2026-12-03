@@ -63,16 +63,32 @@ func run() error {
 		},
 	})
 
+	// The window opens at the size the user left it, or the preferred size, shrunk to fit the
+	// primary screen so its title bar is never off-screen (#116), and centred.
+	windowState := desktop.NewWindowStateStore(core.ConfigPath())
+	work, known := desktop.PrimaryWorkArea()
+	size := desktop.InitialWindowSize(work, known, windowState.Load())
+	startState := application.WindowStateNormal
+	if size.Maximised {
+		startState = application.WindowStateMaximised
+	}
 	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Qryvanta",
-		Width:     1440,
-		Height:    900,
-		MinWidth:  1024,
-		MinHeight: 640,
+		Title:      "Qryvanta",
+		Width:      size.Width,
+		Height:     size.Height,
+		MinWidth:   size.MinWidth,
+		MinHeight:  size.MinHeight,
+		StartState: startState,
 		// Matches the dark theme background so there is no white flash on startup.
 		BackgroundColour: application.NewRGB(14, 15, 19),
 		URL:              "/",
 	})
+	windowState.Track(mainWindow, size)
+	defer func() {
+		if err := windowState.Save(); err != nil {
+			core.Logger().Warn("could not remember the window size", "err", err)
+		}
+	}()
 	// Closing the window with unsaved editor tabs asks first (see desktop.WindowService).
 	desktop.AttachWindow(windows, wailsApp, mainWindow)
 
