@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
+The first release: a desktop app and CLI for Microsoft SQL Server that explain why a query
+returned the rows it did, with evidence for every finding. See the [user guide](docs/features/README.md).
+
 ### Added
 
 - A user guide in [docs/features](docs/features/README.md) (#87):
@@ -595,3 +600,6 @@ All notable changes to this project are documented here. The format follows
 - `--password-stdin` ignores the UTF-8 byte-order mark that Windows PowerShell 5.1 puts in front
   of piped text. Before this fix, passwords piped from PowerShell were stored with three
   invisible extra bytes and the login failed.
+
+[Unreleased]: https://github.com/TuanFaied/qryvanta/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/TuanFaied/qryvanta/releases/tag/v1.0.0

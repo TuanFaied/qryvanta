@@ -131,7 +131,7 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   shutdown, sidecar and history recovery, an error boundary per panel, a soak test, and measured
   numbers in `docs/development/performance.md` (#84)
 
-## Phase 10: Open-source release 🚧
+## Phase 10: Open-source release ✅
 
 - ✅ CODE_OF_CONDUCT, issue and PR templates
 - ✅ GitHub Actions: lint (golangci-lint, ESLint) as required checks, and a release workflow on `v*`
@@ -143,7 +143,7 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   signing in the release workflow when a certificate is configured (#86)
 - ✅ Documentation pass: a user guide (`docs/features`), the README, the architecture brought up to
   date, guarantees stated the same everywhere, screenshots; placeholder panels removed (#87)
-- v1.0.0: CHANGELOG section, tag, draft release checked, published
+- ✅ v1.0.0: CHANGELOG section, report schema 1.0 frozen, tagged, the draft release checked and published (#87)
 
 ## Later
 

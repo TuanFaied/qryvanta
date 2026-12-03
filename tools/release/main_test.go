@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -132,13 +133,20 @@ func TestStamp(t *testing.T) {
 	}
 }
 
-func TestTheRepositoryChangelogHasAnUnreleasedSection(t *testing.T) {
+func TestTheRepositoryChangelog(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "CHANGELOG.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := section(string(data), "Unreleased"); !ok {
-		t.Error("CHANGELOG.md needs a non-empty ## [Unreleased] section for pre-release notes")
+	// The Unreleased heading stays, empty right after a release.
+	if !regexp.MustCompile(`(?m)^## \[Unreleased\]$`).Match(data) {
+		t.Error("CHANGELOG.md needs a ## [Unreleased] heading")
+	}
+	// Every released section has notes.
+	for _, m := range regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+[^\]]*)\] - \d{4}-\d{2}-\d{2}$`).FindAllStringSubmatch(string(data), -1) {
+		if _, ok := section(string(data), m[1]); !ok {
+			t.Errorf("CHANGELOG.md section %s is empty", m[1])
+		}
 	}
 }
 
