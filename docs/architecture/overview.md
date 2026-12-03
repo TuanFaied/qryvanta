@@ -63,42 +63,47 @@ cmd/
   qryvanta/            Desktop entry point (Wails application)
   qryvanta-cli/        Command-line entry point
 internal/
-  app/                 Composition root: wires config, logging and core services
-  desktop/             Wails adapter: App, Connection and Schema services (DTOs only)
+  app/                 Composition root: wires config, logging and the core services; lifetime
+  desktop/             Wails adapter: services for the frontend (DTOs only), window sizing
   config/              Load, validate, and atomically save user configuration
   logging/             slog setup, file logging, secret redaction
-  security/            Redaction helpers, execution policy (Phase 2+)
+  security/            Redaction helpers and the read-only statement allowlist (D5)
   version/             Build version information
-  fsutil/              Atomic file writes shared by config and connections
-  connection/          Connection profiles, keyring credentials; (Phase 2) pooling
-  dialect/mssql/       SQL Server driver (DSN, server info, errors) and metadata reader
+  fsutil/              Atomic file writes shared by config, connections and exports
+  connection/          Connection profiles, keyring credentials, pooling, write-access checks
+  dialect/mssql/       SQL Server driver, metadata reader, executor and session guard
   schema/              Product-neutral metadata model and the schema.Reader interface
   executor/            Query execution model: requests, limits, streamed results, messages
-  parser/              Parser interface and results; parser/sidecar is the ScriptDom client
-                       (Phase 4: structured query model next)
-  analyzer/            Rule interface, registry and engine that turn the QueryModel into findings
+  parser/              Parser interface, QueryModel and scope; parser/sidecar is the ScriptDom client
+  analyzer/            Rule interface, registry, engine and the diagnostic rules
   diagnostics/         Finding, Evidence, Severity, Classification and their validation
   instrumentation/     Probe query templates and the interpretation of their results
   plan/                Showplan XML parsing into an operator graph, linked to the script
-  compare/             Deterministic result comparison (#78)
-  session/             (Phase 8) Debugging sessions and history
-  report/              (Phase 8) JSON / Markdown / HTML report rendering
-  storage/             (Phase 8) SQLite persistence and retention
+  querygraph/          The query's logical structure (sources, joins, filters, grouping)
+  rowcount/            Measured and estimated row counts on the structure graph
+  compare/             Deterministic result comparison
+  session/             Runs and debugging sessions, recorded in the history
+  storage/             SQLite persistence, migrations and retention
+  report/              JSON / Markdown / HTML session reports
+  sqlfile/             Reading and writing .sql files in their encoding
+  archtest/            Enforces the dependency rules (section 4)
 sidecar/
-  tsqlparser/          (Phase 4) .NET ScriptDom parser host
+  tsqlparser/          .NET ScriptDom parser host (and its tests)
 frontend/              React + Vite + Tailwind + shadcn/ui
-docs/                  Architecture, features, development, security
+docs/                  Architecture, user guide (features), reports, security, development
 tests/
   integration/         End-to-end tests against the fixture database (build tag `integration`)
+  soak/                Resource and leak checks under load (build tag `soak`)
+  parser/, plans/, querygraph/
+                       Golden tests for the parser, plan parsing and query structure
   fixtures/mssql/      QryvantaSample: schema, problem data, read-only login, loader script
   sample_queries/      10 buggy queries with corrected versions and expected results
+tools/                 Release helper, dependency-audit checker, app icon renderer
 docker-compose.yml     SQL Server 2022 Developer + one-shot fixture loader
-build/                 Wails build assets (icons, manifests, installers)
-scripts/               Developer scripts
+build/                 Wails build assets (icons, manifests, NSIS installer, signing)
 ```
 
-Packages are created when the phase that needs them starts. There are no empty
-placeholder packages.
+There are no empty placeholder packages: a package exists once there is code that needs it.
 
 ### 3.1 Changes from the original spec, and why
 
@@ -106,7 +111,7 @@ placeholder packages.
 |---|---|---|
 | `internal/api` | `internal/desktop` | The package is a Wails adapter, not a general API. The name says which front end it serves. |
 | `pkg/interfaces` | none | In Go, interfaces belong to the package that consumes them. A shared "interfaces" package creates import cycles and false abstraction. |
-| `pkg/models` | none for now | Nothing outside this module imports Go types yet. The stable public contract is the **JSON report schema** (Phase 8). A `pkg/` package is added only when there is a real external Go consumer. |
+| `pkg/models` | none | Nothing outside this module imports Go types. The stable public contract is the **JSON report schema** ([docs/reports](../reports/README.md)). A `pkg/` package is added only when there is a real external Go consumer. |
 | `internal/result` | inside `executor` | The result set types are owned by the executor that produces them. |
 | — | `internal/compare` | Result comparison is a separate, pure, heavily tested algorithm. |
 | — | `internal/logging`, `internal/version` | Logging needs redaction logic that deserves its own package. |
@@ -221,7 +226,7 @@ guessed at. The C# DTOs (`sidecar/tsqlparser/Model.cs`) and the Go types
   - Parentheses are not nodes; the wrapped node gets `parenthesized`. So `a OR b AND c` reads
     as `OR(a, AND(b, c))`, and a consumer still knows whether the author wrote the grouping.
   - Identifiers are unquoted, and column references are left unresolved: binding names to
-    metadata is Phase 5 work, in Go.
+    metadata is done in Go, by the analyzer's catalog (D3, `analyzer.Catalog`).
   - Anything not modelled is kind `unsupported` with its ScriptDom class, never dropped.
     Expressions nested more than 256 deep are cut off as `unsupported` (`TooDeep`) instead of
     risking the stack.
@@ -371,8 +376,8 @@ These are two different things with two different rules.
   - run only after the user approves the list, once per debugging run ("Run 3 probes"),
   - are recorded in the session and report with their SQL and results.
 
-There is a "probe budget" setting (maximum probes per run, maximum estimated cost) so a
-debugging run cannot turn into a heavy workload.
+There is a "probe budget" (maximum probes per run, and a probe timeout) so a debugging run cannot
+turn into a heavy workload.
 
 **Implementation (#70).**
 
@@ -406,8 +411,8 @@ debugging run cannot turn into a heavy workload.
   reason; a dismissal waits until every probe of the finding ran. A failed or cancelled probe
   changes nothing.
 - **Budget:** "Maximum probe queries per run" (default 10; 0 disables probes) and "Probe query
-  timeout" (default 15 seconds) are in Settings. The maximum estimated cost needs estimated plans
-  and arrives with Phase 6.
+  timeout" (default 15 seconds) are in Settings. There is no budget on estimated cost: each probe
+  has the probe timeout, returns at most 10 rows, and runs under the read-only guard.
 - **Approval:** the analysis panel lists every probe with what it would prove, its SQL and its
   parameters. "Run N probes" is the approval for that analysis only: analyze again to run again.
 
@@ -811,8 +816,8 @@ as a report. [docs/reports](../reports/README.md) describes the contents.
   has two methods: `Open` and `ServerInfo`. `internal/dialect/mssql` implements it with
   `github.com/microsoft/go-mssqldb`. Later dialects add their own packages under
   `internal/dialect/`, and the interface grows only when a feature needs it. Metadata got its
-  own consumer-side interface instead (`schema.Reader`, see D7b), and plans will do the same
-  in Phase 6.
+  own consumer-side interface instead (`schema.Reader`, see D7b); plans are captured through the
+  executor (`executor.PlanMode`, D6).
 - The DSN is built with `net/url`, which escapes every component, and parsed by the driver's
   own `msdsn.Parse`. Values are never concatenated into a connection string. The unit tests
   check what the driver parses, including passwords containing `@:/?#&;=%'"`.
@@ -835,7 +840,7 @@ as a report. [docs/reports](../reports/README.md) describes the contents.
 
 - `internal/schema` holds a product-neutral model (`Database`, `Object`, `Column`) and the
   `schema.Reader` interface: `Databases`, `Objects(database)`, `Columns(database, schema, object)`.
-  The explorer, and later the analyzer's metadata rules (Phase 5), depend only on this package.
+  The explorer and the analyzer's metadata rules depend only on this package.
   `mssql.Metadata` is the SQL Server implementation, chosen in `internal/app`.
 - Readers work through an already open `*sql.DB` from `connection.Pool`. They never connect
   on their own, and they read only catalog views, so the results respect the login's metadata
@@ -852,8 +857,8 @@ as a report. [docs/reports](../reports/README.md) describes the contents.
   explorer can show them on the node that failed.
 - The frontend loads each tree node only when it is expanded and caches it per connection.
   Refresh, disconnect, delete and switching connections drop that cache. The *current
-  database* is a per-connection UI selection (default: the login's database). Query
-  execution (Phase 3) will run against it.
+  database* is a per-connection UI selection (default: the login's database), and queries run
+  against it.
 
 ### D7c. Executing queries
 
@@ -945,8 +950,9 @@ Third-party components get their own logger through `logging.Logger.ForComponent
 ### D9. Frontend
 
 React 19, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, and Zustand for UI state.
-Monaco (Phase 3), TanStack Table (Phase 3), React Flow (`@xyflow/react`, the plan view since #74 and the Structure view since #76; every plan number labelled estimated or actual, missing values "unavailable"), and Recharts where
-useful. The dark theme is the default, with a light theme available. All backend calls go
+Monaco (the SQL editor), TanStack Table and TanStack Virtual (the result grid), and React Flow
+(`@xyflow/react`: the plan view and the Structure view; every plan number labelled estimated or
+actual, missing values "unavailable"). The dark theme is the default, with a light theme available. All backend calls go
 through generated bindings wrapped in `frontend/src/services`, so components never import
 bindings directly.
 
@@ -1149,8 +1155,8 @@ form-action 'none'; frame-ancestors 'none'
     errors inside the selection count when a selection runs.
 - **Results stay in memory.** Rows exist only in the frontend store for the tab's latest run.
   They are never logged (the core logs counts and timings; SQL text only with
-  `logging.logSqlText`), and are never written to history. Result samples are a separate,
-  off-by-default setting for Phase 8.
+  `logging.logSqlText`), and are written to history only as result samples, a separate setting
+  that is off by default (D7).
 - **The grid is virtualized** (TanStack Table v9 for column sizing, TanStack Virtual for
   rows), so the DOM holds only the visible rows. 10,000 rows from the fixture server render
   in about a third of a second.
@@ -1235,29 +1241,24 @@ hard and which best effort. The decisions above implement it; the main ones:
 A change that adds a boundary (a process, a network call, a file written, a binding that takes a
 path or a secret) updates the threat model in the same pull request.
 
-## 6. Main flow: "Execute with debugging" (target design)
+## 6. Main flow: "Execute with debugging"
 
 ```
-UI ──► desktop.Debug(connID, sql, options)
-         │
-         ▼
-   parser.Parse ──► QueryModel ──► execution policy check ──► (reject with reason)
-         │
-         ├─► static rules ─────────────────────────────► findings (static evidence)
-         ├─► dialect.Metadata(tables in model) ────────► findings (metadata evidence)
-         ├─► plan.Estimated(sql) ──────────────────────► operator graph
-         ├─► executor.Run(sql, limits, STATISTICS XML) ► rows + actual plan
-         │                                              └► findings (plan evidence)
-         └─► instrumentation.ProposeProbes(model, findings)
-                    │  shown to the user, approved
-                    ▼
-               executor.Run(probe) × N ───────────────► findings upgraded or added
-         │
-         ▼
-   session.Save(run) ──► report (JSON / MD / HTML)
+UI ──► AnalysisService.Diagnose ──► app.Core.Diagnose(ctx, sql, options)
+                                        │
+ 1 parse      parser.Parse ──► QueryModel ──► read-only allowlist (refusals reported)
+ 2 static     static rules ──────────────────────────────► findings (query evidence)
+ 3 metadata   schema.Reader → catalog → every rule again ─► findings confirmed or dismissed
+ 4 plan       actual plans of the run, or an estimated plan ► plan rules, plan evidence
+ 5 probes     instrumentation: probes from the findings' measurements (SQL shown in full)
+ 6 runProbes  the probes the user approved ──────────────► findings confirmed or dismissed
+                                        │
+                                        ▼
+              session recorded in the history (D7) ──► report (JSON / Markdown / HTML)
 ```
 
-Each step is cancellable through one `context.Context`. Results stream to the UI as events.
+The query itself runs as Execute does (D7c), alongside the diagnosis, under the same policy and
+limits. Each step reports its status as it goes; one `context.Context` cancels them all.
 
 **Implementation (#71, #75).** `app.Core.Diagnose(ctx, sql, DiagnoseOptions)` runs the flow in
 six steps. Each step emits `running`, then `done`, `skipped` (with the reason), `failed`, or
@@ -1334,7 +1335,7 @@ the measured resource use.
 | executor, connection, dialect | Integration tests against a real SQL Server (build tag `integration`, configured through `QRYVANTA_TEST_MSSQL_*` variables). CI runs them on Linux against `docker-compose.yml`, as the read-only `qryvanta_reader` login. |
 | fixture data | `tests/integration` runs the 10 scenario queries in `tests/sample_queries` and checks the documented wrong and correct results |
 | plan parser | `tests/plans` pins the operator graph of the estimated and actual plans of all 20 sample queries (captured from the fixture database into `fixtures/`, expected JSON in `expected/`; `-update` rewrites them), links each plan to its parsed query, and `internal/plan` fuzzes the parser |
-| diagnostics end to end (Phase 5) | `TestScenarioSuite` runs `Diagnose` with every probe approved on each scenario: the buggy query must produce the finding listed in `manifest.json` (rule ID and classification), and the corrected query must not. Scenarios no rule detects yet (03, 09) say why in `undetected` |
+| diagnostics end to end | `TestScenarioSuite` runs `Diagnose` with every probe approved on each scenario: the buggy query must produce the finding listed in `manifest.json` (rule ID and classification), and the corrected query must not. Scenarios no rule detects yet (03, 09) say why in `undetected` |
 | architecture | `internal/archtest` checks that core packages do not import Wails |
 | lint | golangci-lint (`.golangci.yml`: govet, staticcheck, errcheck, ineffassign, gosec, revive, gofmt) and ESLint (`frontend/eslint.config.js`) run in CI as required checks; findings are fixed, and the few line-level suppressions say why |
 | release | `tools/release` (version check, stamping, CHANGELOG notes) is unit-tested; the release workflow checks that every built binary reports the tag's version (CONTRIBUTING.md, "Releasing") |
@@ -1346,9 +1347,14 @@ the measured resource use.
 
 ## 10. Future extensions
 
-- **More dialects:** `dialect.Dialect` covers metadata queries, plan retrieval, quoting, and
-  session guards. PostgreSQL, MySQL, and SQLite are added as implementations, along with their
-  own parsers.
+- **More dialects:** a package under `internal/dialect/` implements the consumer-side interfaces
+  SQL Server implements today: `connection.Driver`, `connection.AccessChecker`, `schema.Reader`
+  and `executor.Runner` (with its session guard and plan capture). PostgreSQL, MySQL and SQLite
+  would be added that way, each with its own parser behind `parser.Parser`.
+- **Join and filter analysis, execution statistics:** panels that summarise each join's type,
+  predicate and key cardinality, each predicate's NULL handling and precedence, and the I/O and
+  timings of a run (`SET STATISTICS IO, TIME`). They were placeholders in the UI before 1.0 and
+  were removed until they are built (#87).
 - **Optional AI module:** a separate package that consumes the **analysis bundle**
   (QueryModel, schema metadata, plan graph, findings, statistics, the user's stated expectation)
   and returns additional findings marked as AI-generated. The deterministic engine never

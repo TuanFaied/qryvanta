@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A user guide in [docs/features](docs/features/README.md) (#87):
+  - connecting and choosing a read-only login;
+  - read-only mode and exactly what it guarantees;
+  - writing and running queries;
+  - Execute with debugging, probes and their approval;
+  - plans and the query structure;
+  - comparing results, history and reports;
+  - every setting, the CLI reference, and the rule reference.
+
+  Also new: a README with screenshots and a quick start on the sample database, and
+  [Adding a diagnostic rule](docs/development/adding-a-rule.md) for contributors.
+
 - Windows installer (#86): `qryvanta-<version>-windows-x64-setup.exe` installs for the current
   user without administrator rights, and `…-setup-all-users.exe` installs for everyone.
   - **Installs:** the app, the T-SQL parser sidecar and `qryvanta-cli`, a Start menu entry, an
@@ -483,6 +495,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Placeholders for features that do not exist were removed before 1.0 (#87): the Diagnostics and
+  Statistics output tabs, and the JOIN analysis, Filter analysis and Execution sections of the
+  analysis panel. They are listed under "Later" on the roadmap. The welcome page and Settings no
+  longer mention unfinished work, and Settings lists consumed identity and sequence values among
+  what read-only mode cannot undo.
+
 - Lint findings fixed across the code (#85), without behaviour changes: doc comments, simpler
   conditions, `qryvanta-cli plan --out` writes plan files atomically, and two tests that could not
   fail now can (a regular expression with a stray control character, and a "negative zero" that
@@ -550,6 +568,11 @@ All notable changes to this project are documented here. The format follows
   at 260 px and 300 px, so they no longer collapse on narrow windows.
 
 ### Fixed
+
+- After the probes of a debugging run ran, its "Propose probes" step still said "waiting for
+  approval"; it now says how many were proposed and approved (#87).
+- *Delete my Qryvanta data* (uninstaller, `qryvanta-cli data remove`) now also deletes
+  `window.json`, the window size file added in #116.
 
 - A server that is down or refuses connections is no longer reported as "the connection to the
   server was lost" when connecting: only a session that existed can be lost (found while testing

@@ -171,10 +171,10 @@ export function SettingsDialog({ open, onOpenChange, config, info, onSave, onLoa
               />
             </Section>
 
-            <Section title="Execution" description="Defaults applied to every query. They can be tightened per connection later.">
+            <Section title="Execution" description="Limits applied to every query, from the desktop app and the CLI.">
               <SwitchRow
                 label="Read-only mode"
-                description="Each script is checked before it runs: only queries, and writes to temporary tables (#name) and table variables, are allowed. Anything else (UPDATE on a table, DDL, EXEC, transactions) is refused, and nothing is sent to the server. What runs is inside a transaction that is always rolled back. Effects outside it (linked servers, e-mail, xp_ procedures, functions with side effects) are not undone."
+                description="Each script is checked before it runs: only queries, and writes to temporary tables (#name) and table variables, are allowed. Anything else (UPDATE on a table, DDL, EXEC, transactions) is refused, and nothing is sent to the server. What runs is inside a transaction that is always rolled back. Effects outside it (linked servers, e-mail, xp_ procedures, functions with side effects, consumed identity and sequence values) are not undone. Only a read-only login is a guarantee."
                 checked={draft.execution.readOnly}
                 onChange={(readOnly) => (readOnly ? setSection("execution", { readOnly: true }) : setConfirmWrites(true))}
               />

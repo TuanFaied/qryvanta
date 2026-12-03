@@ -13,9 +13,6 @@ const sections = [
   { id: "findings", title: "Findings", empty: "" },
   { id: "probes", title: "Probes", empty: "" },
   { id: "structure", title: "Query structure", empty: "Sources, joins, filters and grouping of the parsed query." },
-  { id: "joins", title: "JOIN analysis", empty: "Join types, predicates, key cardinality and row multiplication." },
-  { id: "filters", title: "Filter analysis", empty: "WHERE and HAVING predicates, NULL handling and precedence." },
-  { id: "execution", title: "Execution", empty: "Duration, row counts and plan summary of the last run." },
 ] as const;
 
 type SectionId = (typeof sections)[number]["id"];
@@ -34,9 +31,6 @@ export function AnalysisPanel({ activeTab, onAnalyze, onRevealRange }: AnalysisP
     findings: true,
     probes: true,
     structure: true,
-    joins: true,
-    filters: true,
-    execution: false,
   });
   const { target, running, result, error, probes, runProbes, cancelProbes, steps, rowCounts } = useAnalysisStore();
   const count = result?.available ? (result.findings ?? []).length : 0;

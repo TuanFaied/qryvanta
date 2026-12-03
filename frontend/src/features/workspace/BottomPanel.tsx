@@ -1,5 +1,3 @@
-import { BarChart3, ListChecks } from "lucide-react";
-import { EmptyState } from "@/components/shell/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessagesView } from "@/features/execution/MessagesView";
 import { PlansView } from "@/features/execution/PlansView";
@@ -8,24 +6,8 @@ import { ComparisonPanel } from "@/features/compare/ComparisonView";
 import { RunStatus } from "@/features/execution/RunStatus";
 import type { Run } from "@/stores/execution-store";
 
-export type OutputTab = "results" | "messages" | "diagnostics" | "plan" | "stats" | "compare";
+export type OutputTab = "results" | "messages" | "plan" | "compare";
 
-const placeholders = [
-  {
-    value: "diagnostics",
-    label: "Diagnostics",
-    icon: ListChecks,
-    title: "No diagnostics",
-    body: "Findings from Execute with debugging (Ctrl+Shift+Enter) and Analyze appear in the Analysis panel, each with its evidence, step by step.",
-  },
-  {
-    value: "stats",
-    label: "Statistics",
-    icon: BarChart3,
-    title: "No statistics",
-    body: "Duration, rows and I/O measured during execution appear here.",
-  },
-] as const;
 
 const triggerClass =
   "h-8 flex-none rounded-none border-0 border-b-2 border-transparent px-3 text-xs font-normal text-muted-foreground shadow-none data-[state=active]:border-b-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-b-primary dark:data-[state=active]:bg-transparent";
@@ -75,11 +57,6 @@ export function BottomPanel({
                 </span>
               )}
             </TabsTrigger>
-            {placeholders.slice(0, 1).map((t) => (
-              <TabsTrigger key={t.value} value={t.value} className={triggerClass}>
-                {t.label}
-              </TabsTrigger>
-            ))}
             <TabsTrigger value="plan" className={triggerClass}>
               Execution plan
               {run && run.plans.length > 0 && (
@@ -88,11 +65,6 @@ export function BottomPanel({
                 </span>
               )}
             </TabsTrigger>
-            {placeholders.slice(1).map((t) => (
-              <TabsTrigger key={t.value} value={t.value} className={triggerClass}>
-                {t.label}
-              </TabsTrigger>
-            ))}
             {hasComparison && (
               <TabsTrigger value="compare" className={triggerClass}>
                 Comparison
@@ -119,13 +91,6 @@ export function BottomPanel({
         <TabsContent value="plan" className="min-h-0 flex-1">
           <PlansView run={run} onRevealRange={onRevealRange} />
         </TabsContent>
-        {placeholders.map((t) => (
-          <TabsContent key={t.value} value={t.value} className="min-h-0 flex-1">
-            <EmptyState icon={t.icon} title={t.title}>
-              {t.body}
-            </EmptyState>
-          </TabsContent>
-        ))}
       </Tabs>
     </section>
   );

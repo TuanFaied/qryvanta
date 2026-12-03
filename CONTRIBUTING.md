@@ -65,7 +65,7 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 - **Findings need evidence.** A rule may classify a finding as *Confirmed* only when the evidence proves it.
 - **Secrets never reach logs, errors, exports or JavaScript.** Use `internal/security` helpers.
 - **Tests with every change.** Diagnostic rules need a fixture query that triggers them and one
-  that must not trigger them.
+  that must not trigger them; see [Adding a diagnostic rule](docs/development/adding-a-rule.md).
 - Keep dependencies minimal and Go code idiomatic (`gofmt`, wrapped errors, `context.Context` first).
 - Keep TypeScript strict. Components call the backend only through `frontend/src/services`.
 - Update the documentation in the same pull request when behavior or architecture changes.

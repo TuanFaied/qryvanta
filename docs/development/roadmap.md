@@ -108,7 +108,7 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   added/removed/changed rows and cells, duplicate counts, differences-only filter, truncation
   warning and copy as TSV (#79)
 
-## Phase 8: Sessions, history, reports 🚧
+## Phase 8: Sessions, history, reports ✅
 
 - ✅ SQLite history store (`internal/storage`): embedded migrations, WAL, retention, Clear
   history, privacy settings (no SQL text, no result rows by default), damaged files moved aside
@@ -120,7 +120,7 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   HTML; Export report in the History panel, `qryvanta-cli report <session>` and `diagnose --report`
   (#82)
 
-## Phase 9: Security and quality ⬜
+## Phase 9: Security and quality ✅
 
 - ✅ Content-Security-Policy for the desktop webview (#12)
 - ✅ Threat model (`docs/security/threat-model.md`) and security review: bounded server messages,
@@ -131,9 +131,9 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   shutdown, sidecar and history recovery, an error boundary per panel, a soak test, and measured
   numbers in `docs/development/performance.md` (#84)
 
-## Phase 10: Open-source release ⬜
+## Phase 10: Open-source release 🚧
 
-- CODE_OF_CONDUCT, issue and PR templates
+- ✅ CODE_OF_CONDUCT, issue and PR templates
 - ✅ GitHub Actions: lint (golangci-lint, ESLint) as required checks, and a release workflow on `v*`
   tags (full CI, stamped versions, Windows and Linux artifacts, checksums, provenance, a draft
   release with the CHANGELOG notes) (#85)
@@ -141,10 +141,16 @@ Details: [phase-1-plan.md](phase-1-plan.md)
   sidecar and the CLI, optional desktop shortcut and PATH, WebView2 when missing, upgrades that
   keep user data, an uninstaller that deletes user data only when asked; a portable zip; code
   signing in the release workflow when a certificate is configured (#86)
-- Documentation pass and screenshots, then v1.0.0
+- ✅ Documentation pass: a user guide (`docs/features`), the README, the architecture brought up to
+  date, guarantees stated the same everywhere, screenshots; placeholder panels removed (#87)
+- v1.0.0: CHANGELOG section, tag, draft release checked, published
 
 ## Later
 
 - PostgreSQL, MySQL, SQLite dialects
+- Join analysis, filter analysis and execution statistics (I/O, timings) panels: placeholders in
+  the UI were removed for 1.0 until they are built
+- Per-connection limits (timeout, rows, size), tighter than the global settings
+- Window position restored across monitors (the size and maximised state are remembered)
 - Pure-Go T-SQL parser replacing the sidecar
 - Optional AI module consuming the analysis bundle

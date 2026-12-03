@@ -207,7 +207,17 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     probesInFlight = controller;
     const setRunStep = (status: StepState["status"], reason: string) =>
       set((s) => ({ steps: s.steps?.map((st) => (st.step === "runProbes" ? { ...st, status, reason } : st)) ?? null }));
-    set({ probes: { ...noProbes, running: true } });
+    // Approving settles the proposal: "Propose probes" no longer waits for approval.
+    const proposed = (analysis.probes ?? []).length;
+    set((s) => ({
+      probes: { ...noProbes, running: true },
+      steps:
+        s.steps?.map((st) =>
+          st.step === "probes" && st.status === "waiting"
+            ? { ...st, status: "done", reason: `${proposed} probe(s) proposed; ${probeIds.length} approved.` }
+            : st,
+        ) ?? null,
+    }));
     setRunStep("running", "");
     try {
       const run = await backend.runProbes(analysis.id, probeIds, controller.signal);
