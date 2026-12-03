@@ -190,6 +190,23 @@ describe("Execute with debugging", () => {
     expect(s().running).toBe(false);
   });
 
+  it("settles the proposal step when the probes are approved", async () => {
+    vi.spyOn(backend, "diagnose").mockResolvedValue({
+      ...result(),
+      probes: [{ id: "p1" }, { id: "p2" }] as unknown as Analysis["probes"],
+      steps: [
+        { step: "probes", status: "waiting", reason: "2 probe(s) proposed; approve them to run." },
+        { step: "runProbes", status: "waiting", reason: "" },
+      ] as unknown as Analysis["steps"],
+    });
+    await s().diagnose(target("SELECT 1"));
+    vi.spyOn(backend, "runProbes").mockResolvedValue({ error: "", results: [], findings: [], dismissed: [] });
+    await s().runProbes(["p1"]);
+    const byStep = Object.fromEntries((s().steps ?? []).map((st) => [st.step, st]));
+    expect(byStep.probes).toMatchObject({ status: "done", reason: "2 probe(s) proposed; 1 approved." });
+    expect(byStep.runProbes?.status).toBe("done");
+  });
+
   it("marks the steps not reached as cancelled when stopped part-way", async () => {
     let runId = "";
     vi.spyOn(backend, "diagnose").mockImplementation(

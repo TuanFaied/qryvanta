@@ -3,71 +3,65 @@
 **Understand why a SQL query returned the rows it did.**
 
 Qryvanta is an open-source desktop tool for debugging SQL *logic*: the queries that run without
-errors but return too many rows, too few rows, duplicates, or unexpected NULLs. It shows the
-result, explains how it was produced, and backs every finding with evidence.
+errors but return too many rows, too few rows, duplicates, or unexpected NULLs. It runs the query,
+explains how the result was produced, and backs every finding with evidence.
 
-> **Status: early development (Phase 1 of 10).** The application shell, configuration, logging and
-> CLI work today. Database connectivity is the next milestone. See the [roadmap](docs/development/roadmap.md).
-
-<!-- Screenshots will be added once the editor and diagnostics are usable (Phase 5). -->
+![Execute with debugging on a sample query: the findings with their evidence, the query structure with measured row counts, and the results](docs/images/debugging-dark.png)
 
 ## Why
 
 SQL tools show you the result set and maybe a plan. They don't tell you that an `INNER JOIN`
-silently dropped 212 employees without a department, that `OrderItems` multiplied every order
-by 4.2, or that `WHERE Status = NULL` can never be true. Qryvanta is built to find exactly those problems.
+silently dropped the employees without a department, that `OrderItems` multiplied every order, or
+that `WHERE Status = NULL` can never be true. Qryvanta finds exactly those problems, and shows its
+evidence.
+
+## What it does
+
+| Area | What you get |
+|---|---|
+| **Debugging** | *Execute with debugging* runs the query and analyzes it: rules for NULL logic, `AND`/`OR` precedence, `NOT IN` with NULLs, joins that drop or multiply rows, missing join predicates, date ranges that miss the last day, `COUNT` pitfalls, and plan warnings. Each finding says why, with its evidence, and sometimes a suggested correction (never applied for you). |
+| **Probes** | Read-only queries that measure what a finding claims ("3 of 12 employees have no department"), listed with their SQL and run only after you approve them. |
+| **Structure** | The query's logical steps as a graph, with the rows each step produced, labelled *probe*, *actual* or *estimated*. |
+| **Plans** | SQL Server's estimated and actual execution plans as an operator graph, with estimate gaps and warnings. |
+| **Comparison** | Exact result diffs, by key or as multisets, with SQL semantics for numbers, dates, strings and NULL. |
+| **History and reports** | Every run and debugging session kept locally; reports in JSON (a versioned schema), Markdown and HTML. |
+| **Editor** | Monaco with tabs, `GO` batches, schema-aware autocomplete, syntax checking as you type, formatting, and `.sql` files in their encoding. |
+| **CLI** | The same engine for scripts and CI: `run`, `diagnose` (with `--fail-on`), `plan`, `compare`, `history`, `report`. |
+
+Read the [user guide](docs/features/README.md).
 
 ## Principles
 
 - **Deterministic.** Findings come from rules plus evidence: the parsed query, catalog metadata,
   the execution plan, and read-only probe queries that you approve. No AI, no guessing.
-- **Honest.** Estimated and measured values are always labelled. A finding is "Confirmed" only when
-  the evidence proves it, and is otherwise reported as "Potential".
-- **Safe by default.** Read-only execution, time/row/size limits, and cancellation. Generated
-  query changes are never run automatically.
-- **Local.** No telemetry. Queries and results never leave your machine except to your own database.
-  Passwords are kept in the OS credential store.
+- **Honest.** Estimated and measured values are always labelled, and a value nothing measured
+  reads "unavailable", never 0. A finding is *Confirmed* only when the evidence proves it.
+- **Safe by default.** [Read-only mode](docs/features/read-only-mode.md) checks every script
+  before it runs and rolls back what runs; time, row and size limits; cancellation. Suggested
+  corrections are never run for you.
+- **Local.** No telemetry. Queries and results never leave your machine except to your own
+  database. Passwords are kept in Windows Credential Manager.
 
-## Planned features
+## What it is not
 
-| Area | Highlights |
-|---|---|
-| Connections | SQL Server and Windows authentication, credentials in Windows Credential Manager, schema explorer |
-| Editor | Monaco, tabs, formatting, schema-aware completion, selection execution |
-| Diagnostics | JOIN fan-out and row loss, NULL comparisons, AND/OR precedence, `NOT IN` with NULLs, COUNT vs COUNT DISTINCT, missing join predicates |
-| Plans | Estimated and actual SQL Server plans, visual operator graph |
-| Comparison | Key, column or full-row result diffs with correct NULL and duplicate handling |
-| Reports | Session history, JSON / Markdown / HTML reports |
-| CLI | The same engine from the command line, for scripts and CI |
+- Not a database administration tool, and not a query optimizer: plans are read to find logic
+  errors.
+- Not an AI assistant: every finding comes from a fixed rule and measured evidence.
+- Not a replacement for SSMS: it runs queries well enough to debug them.
 
 ## Supported databases
 
 | Database | Status |
 |---|---|
-| Microsoft SQL Server 2016+ / Azure SQL | Planned for v1 |
-| PostgreSQL, MySQL, SQLite | Planned after v1 |
+| Microsoft SQL Server 2016+ / Azure SQL Database | Supported |
+| PostgreSQL, MySQL, SQLite | Possible later ([roadmap](docs/development/roadmap.md#later)) |
 
-## Technology
-
-Go · [Wails v3](https://v3.wails.io) · React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui.
-T-SQL parsing uses Microsoft's ScriptDom in a small .NET sidecar process, behind a Go interface
-that a pure-Go parser can replace later.
-
-## Architecture
-
-```
-React UI ──bindings──► internal/desktop (Wails adapter) ──► internal/app ──► core engine
-                                                                 ▲
-qryvanta-cli ────────────────────────────────────────────────────┘
-```
-
-The core engine (config, logging, connections, executor, parser, analyzer, plans, reports) never
-imports Wails, and a test enforces this. Read the full [architecture document](docs/architecture/overview.md).
+Windows 10 or later (x64). The CLI also runs on Linux.
 
 ## Install
 
-There are no releases yet; build from source as described below. Each release will offer these
-Windows downloads (x64, Windows 10 or later):
+Download from the [releases page](https://github.com/TuanFaied/qryvanta/releases) (Windows 10 or
+later, x64):
 
 | File | For |
 |---|---|
@@ -98,67 +92,62 @@ Windows downloads (x64, Windows 10 or later):
   `gh attestation verify <file> --repo TuanFaied/qryvanta`. Then choose *More info > Run anyway*.
   The release notes say whether a release is signed.
 
+## Quick start with the sample database
+
+The repository includes a small SQL Server database whose data holds the problems Qryvanta
+explains, and [ten buggy queries](tests/sample_queries/README.md) with their corrections. It
+needs Docker:
+
+```bash
+docker compose run --rm fixtures
+```
+
+1. In Qryvanta, choose **New connection**: server `localhost`, port `14333`, database
+   `QryvantaSample`, SQL Server authentication, user `qryvanta_reader`, password
+   `Sample_R3adOnly!`, and tick **Trust server certificate** (the container's certificate is
+   self-signed). **Test connection**, then **Save**.
+2. Open `tests/sample_queries/01_employees_without_department.buggy.sql` (Ctrl+O).
+3. Turn on **Include actual plan** (Ctrl+M), then **Execute with debugging** (Ctrl+Shift+Enter).
+4. The analysis panel reports that the `INNER JOIN` drops employees, proposes a probe to count
+   them, and, once you choose **Run 1 probe**, confirms it: 3 of 12 employees are lost. The query
+   structure shows where.
+
 ## Command line
 
-`qryvanta-cli` shares the desktop app's engine and protections, for scripts and CI:
+`qryvanta-cli` shares the desktop app's engine, settings, connections and protections:
 
 ```bash
-qryvanta-cli connections add --name fixtures --server localhost --port 14333 --user qryvanta_reader --password-stdin
+qryvanta-cli connections add --name fixtures --server localhost --port 14333 --database QryvantaSample --user qryvanta_reader --trust-server-certificate --password-stdin
 ```
 
 ```bash
-qryvanta-cli run --conn fixtures --file query.sql --format json
-```
-
-Read-only mode applies unless `--allow-writes` is given: each script is checked before it runs,
-and anything other than queries and temporary-table writes is refused. Results go to stdout and
-messages to stderr. Exit codes: 0 success, 1 query error, 2 usage error, 3 timed out or cancelled,
-4 refused by read-only mode. See
-[setup.md](docs/development/setup.md#running-queries-from-the-cli) for every flag.
-
-To capture SQL Server's execution plans, use `plan`. `--estimated` compiles the query without
-running it, and `--actual` runs it and prints only the plans. The output is showplan XML that SSMS
-opens, or JSON. See [setup.md](docs/development/setup.md#execution-plans).
-
-```bash
-qryvanta-cli plan --conn fixtures --file query.sql --estimated > query.sqlplan
-```
-
-To find bugs in a query without running it, use `diagnose`. It runs the same steps as "Execute
-with debugging" in the desktop app:
-
-```bash
-qryvanta-cli diagnose --conn fixtures --file query.sql
-```
-
-- Without `--conn`, only the static rules run, which works as a lint step.
-- With a connection, the metadata rules also run, and probes are proposed.
-- `--probes ask` (the default on a terminal) shows each probe's SQL and asks before running it.
-- `--format json` prints the findings with their evidence.
-- Exit codes: 0 no findings at or above `--fail-on` (default `high`), 1 such findings, 2 usage
-  error, 3 timed out or cancelled, 4 the diagnosis could not run. See
-  [setup.md](docs/development/setup.md#diagnosing-queries-from-the-cli).
-
-Debugging sessions and runs are kept in a local history. Export one as a report, in JSON (a
-versioned schema for tools), Markdown (for tickets and pull requests) or HTML (one self-contained,
-printable file). See [docs/reports](docs/reports/README.md).
-
-```bash
-qryvanta-cli history list
+qryvanta-cli diagnose --conn fixtures --file tests/sample_queries/04_not_in_with_null.buggy.sql --probes all
 ```
 
 ```bash
-qryvanta-cli report <session-id> --out session.md
+qryvanta-cli run --conn fixtures --file query.sql --format csv
 ```
 
-```bash
-qryvanta-cli diagnose --conn fixtures --file query.sql --report diagnosis.html
-```
+Without `--conn`, `diagnose` runs only the static rules, which works as a lint step in CI
+(`--fail-on high` sets the exit code). See [the CLI reference](docs/features/cli.md) for every
+command, flag and exit code.
 
 ## Development
 
-Requirements: Go 1.26+, Node.js 22+, pnpm 10+, the Wails v3 CLI, the .NET 10 SDK (for the T-SQL
-parser sidecar), and WebView2 (preinstalled on Windows 11).
+Go · [Wails v3](https://v3.wails.io) · React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui ·
+Monaco · React Flow. T-SQL is parsed by Microsoft's ScriptDom in a small .NET sidecar process,
+behind a Go interface. The core engine never imports Wails, and a test enforces it:
+
+```
+React UI ──bindings──► internal/desktop (Wails adapter) ──► internal/app ──► core engine
+                                                                 ▲
+qryvanta-cli ────────────────────────────────────────────────────┘
+```
+
+Requirements: Go 1.26+, Node.js 22+, pnpm 12+, the Wails v3 CLI, the .NET 10 SDK (for the T-SQL
+parser sidecar), and WebView2 (preinstalled on Windows 11). The
+[architecture document](docs/architecture/overview.md) explains how it fits together, and
+[Adding a diagnostic rule](docs/development/adding-a-rule.md) walks through writing a rule.
 
 ```bash
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0

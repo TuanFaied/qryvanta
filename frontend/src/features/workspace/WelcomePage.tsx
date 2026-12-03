@@ -7,19 +7,16 @@ const steps = [
     icon: Plug,
     title: "Connect to SQL Server",
     body: "Save a connection. Passwords are kept in Windows Credential Manager, never in config files.",
-    phase: "",
   },
   {
     icon: FileCode2,
     title: "Write and run a query",
-    body: "Open a .sql file or start a new query. Execution in read-only mode, with time, row and size limits you control, comes next.",
-    phase: "",
+    body: "Open a .sql file or start a new query, and run it in read-only mode, within the time, row and size limits in Settings.",
   },
   {
     icon: Bug,
     title: "Execute with debugging",
     body: "See where rows were dropped or multiplied, with evidence from the query, plan and approved probe queries.",
-    phase: "Phase 5",
   },
 ];
 
@@ -78,9 +75,6 @@ export function WelcomePage({ warnings, connectedTo, onNewConnection, onNewQuery
                   <span className="text-[13px] font-medium">
                     {i + 1}. {s.title}
                   </span>
-                  {s.phase && (
-                    <span className="rounded-sm bg-muted px-1.5 py-px text-[10px] text-muted-foreground">{s.phase}</span>
-                  )}
                 </div>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{s.body}</p>
               </div>

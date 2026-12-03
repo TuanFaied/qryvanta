@@ -9,11 +9,12 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/TuanFaied/qryvanta/internal/config"
 	"github.com/TuanFaied/qryvanta/internal/fsutil"
 )
 
 // WindowStateFile holds the main window's size and maximised state, next to the config file.
-const WindowStateFile = "window.json"
+const WindowStateFile = config.WindowStateFile
 
 // WindowStateStore remembers the main window's size between runs (#116). It follows the window
 // while it runs, keeping the last size the window had when it was neither maximised nor

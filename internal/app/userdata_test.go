@@ -43,7 +43,7 @@ func TestRemoveUserDataDeletesPasswordsFilesAndEmptyFolders(t *testing.T) {
 	if _, err := m.Create(connection.Profile{Name: "w", Server: "db3", Auth: connection.AuthWindows}, ""); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"config.json", "history.db", "history.db-wal", "history.db.broken-20261201-101010", "config.json.invalid-20261201-101010", ".config.json-123.tmp"} {
+	for _, name := range []string{"config.json", "window.json", "history.db", "history.db-wal", "history.db.broken-20261201-101010", "config.json.invalid-20261201-101010", ".config.json-123.tmp"} {
 		write(t, filepath.Join(d.ConfigDir, name), "x")
 	}
 	write(t, filepath.Join(d.LogDir, "qryvanta.log"), "log")
@@ -65,7 +65,7 @@ func TestRemoveUserDataDeletesPasswordsFilesAndEmptyFolders(t *testing.T) {
 			t.Errorf("%s not reported as removed: %v", dir, got.Dirs)
 		}
 	}
-	if len(got.Files) != 9 { // 6 in the config folder, connections.json, 2 logs
+	if len(got.Files) != 10 { // 7 in the config folder, connections.json, 2 logs
 		t.Errorf("removed files = %v", got.Files)
 	}
 

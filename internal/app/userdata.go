@@ -163,7 +163,7 @@ func removeUserData(d UserData, creds connection.CredentialStore) (RemovedUserDa
 // isConfigFile reports whether name is a file Qryvanta writes in its config directory.
 func isConfigFile(name string) bool {
 	switch {
-	case name == config.FileName, name == connection.FileName:
+	case name == config.FileName, name == connection.FileName, name == config.WindowStateFile:
 		return true
 	case strings.HasPrefix(name, config.FileName+".invalid-"):
 		return true // a config moved aside at startup

@@ -43,7 +43,7 @@ Batches with syntax errors are not analyzed. Fix the syntax first.
 ## Rule IDs
 
 IDs look like `QRY-<AREA>-<NNN>`, for example `QRY-NULL-001`. An ID never changes meaning and is
-never reused, so reports and suppressions can rely on it. Areas:
+never reused, so reports, scripts and CI checks can rely on it. Areas:
 
 | Area | Covers |
 |---|---|

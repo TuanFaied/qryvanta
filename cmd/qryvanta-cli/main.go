@@ -122,7 +122,7 @@ Commands:
   data remove --yes [--json]
                  Delete all of it, including the saved passwords. Close Qryvanta
                  first. It cannot be undone. With --config, only the files of that
-                 configuration are deleted (not the logs or window data). The Windows
+                 configuration are deleted (not the logs or the WebView2 data). The Windows
                  uninstaller runs this when you ask it to remove your data.
 
 Global flags:

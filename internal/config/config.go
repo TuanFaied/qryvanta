@@ -27,6 +27,10 @@ const AppDirName = "Qryvanta"
 // FileName is the config file's name in that directory.
 const FileName = "config.json"
 
+// WindowStateFile holds the desktop window's size and maximised state, next to the config file
+// (internal/desktop.WindowStateStore).
+const WindowStateFile = "window.json"
+
 // Theme is the UI color theme.
 type Theme string
 
