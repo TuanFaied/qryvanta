@@ -54,7 +54,8 @@ and driver messages are redacted before they are written (architecture D10).
 [session-report.schema.json](session-report.schema.json) (JSON Schema 2020-12) describes the JSON
 report. Every JSON report Qryvanta writes validates against it; the tests check this in CI.
 
-`schemaVersion` is `major.minor`:
+Schema **1.0 is frozen** as of Qryvanta 1.0.0: a report that validates today will validate against
+every later 1.x schema. `schemaVersion` is `major.minor`:
 
 - **Additive changes** (a new optional field, a new enum value) bump the minor version: `1.0` →
   `1.1`. Readers written for `1.0` keep working when they ignore fields they do not know.
