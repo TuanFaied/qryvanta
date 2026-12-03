@@ -577,5 +577,6 @@ go run ./tools/auditcheck -allowlist .github/audit-allowlist.txt -format pnpm pn
 - User data locations on Windows:
   - Config: `%AppData%\Qryvanta\config.json`
   - Connection profiles: `%AppData%\Qryvanta\connections.json` (no passwords)
+  - Window size and maximised state: `%AppData%\Qryvanta\window.json`
   - Passwords: Windows Credential Manager, generic credentials named `Qryvanta:connection:<id>`
   - Logs: `%LocalAppData%\Qryvanta\logs\qryvanta.log` (rotated at 5 MiB, 3 backups)

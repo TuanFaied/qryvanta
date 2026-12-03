@@ -666,6 +666,13 @@ hashed, never compared pairwise.
 ### D7. Local storage and credentials
 
 - Config: JSON at `%AppData%\Qryvanta\config.json` (the OS user config directory), written atomically.
+- Window: `window.json` next to it keeps the main window's size and maximised state between runs
+  (#116). `desktop.InitialWindowSize` sizes the first window from it, or from the preferred
+  1440×900. It shrinks the window to 90% of the primary screen's work area, read before Wails runs
+  with `desktop.PrimaryWorkArea`. The window is centred, its minimum (960×560) is lowered on a
+  smaller screen, and it is maximised when even the minimum does not fit. A window taller than the
+  work area would open with its title bar above the screen, where it could not be moved, resized
+  or closed.
 - History: `history.db` next to `config.json` (#80, `internal/storage`). See *The history
   database* below.
 - Connection profiles: `connections.json` next to `config.json`, written atomically. Profiles

@@ -554,6 +554,12 @@ All notable changes to this project are documented here. The format follows
 - A server that is down or refuses connections is no longer reported as "the connection to the
   server was lost" when connecting: only a session that existed can be lost (found while testing
   the installer, #86).
+- The desktop window no longer opens taller than the screen (#116). At 1920×1080 with 125% scaling,
+  for example, its title bar was above the screen, so the window could not be moved, resized,
+  minimised, maximised or closed with the mouse. It now opens sized to fit the primary screen and
+  centred. Its minimum size (now 960×560) is lowered on small screens, and it starts maximised when
+  even that does not fit. It also remembers its size and maximised state between runs
+  (`window.json` next to the config).
 
 - The integration test for the lock timeout updated a row to its own value, which READ COMMITTED
   readers can skip, so it sometimes passed without waiting on a lock. It now changes the value.
