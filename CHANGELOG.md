@@ -549,8 +549,9 @@ returned the rows it did, with evidence for every finding. See the [user guide](
     the file grows while it is read.
   - **Go toolchain 1.26.11** (`toolchain` in `go.mod`): Go 1.26.0 has known vulnerabilities in
     the standard library, including `encoding/xml`, `html/template` and `crypto/tls`.
-  - **`dompurify` 3.4.17** (a `monaco-editor` dependency) instead of 3.4.15, which has
-    low-severity advisories.
+  - **`dompurify` 3.5.1** (a `monaco-editor` dependency) instead of 3.4.15. Older versions
+    have advisories, among them a high-severity `SAFE_FOR_TEMPLATES` bypass
+    (GHSA-hrxw-jjj6-2g2j, fixed in 3.5.0).
 
 - In read-only mode (the default), queries no longer run without the T-SQL parser: when the
   sidecar is missing, read-only mode refuses with the reason. Turn read-only mode off to run

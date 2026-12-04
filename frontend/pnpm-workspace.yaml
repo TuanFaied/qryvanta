@@ -1,7 +1,8 @@
 # pnpm settings for the frontend (a single package, not a workspace).
 
 overrides:
-  # monaco-editor 0.57.0 pins dompurify 3.4.15, which has advisories fixed in 3.4.17
-  # (GHSA-p98j-92pf-mc4p, GHSA-6688-9rhm-gjv2, GHSA-c6gr-qvv4-5v3f, GHSA-cg2g-xh64-v4q7,
-  # GHSA-mrv2-3pqr-j5jr). Remove this once monaco-editor depends on a fixed version.
-  dompurify: 3.4.17
+  # monaco-editor (0.57.0, and 0.58.0 too) pins dompurify 3.4.x, which has advisories:
+  # GHSA-p98j-92pf-mc4p, GHSA-6688-9rhm-gjv2, GHSA-c6gr-qvv4-5v3f, GHSA-cg2g-xh64-v4q7 and
+  # GHSA-mrv2-3pqr-j5jr (fixed in 3.4.17); GHSA-qm7q-q8h9-jg8q (3.4.18); GHSA-hrxw-jjj6-2g2j
+  # (3.5.0). Remove this once monaco-editor depends on a fixed version.
+  dompurify: 3.5.1
